@@ -54,6 +54,7 @@ header .sub{color:#d6e0ff;font-size:14px;margin-top:3px}
 .chips button{flex:none;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:19px;background:var(--card);font-size:15px;font-weight:500}
 .needseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:10px;background:var(--zone);padding:4px;border-radius:12px}
 .needseg button{min-height:44px;border:0;border-radius:9px;background:transparent;font-weight:600;font-size:14px;color:var(--mute);padding:4px 6px}
+#callCtl .needseg{grid-template-columns:repeat(3,minmax(0,1fr))}#callCtl .needseg button{font-size:13px;line-height:1.2}
 .needseg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .needseg span{font-weight:500;opacity:.75}
 .n2{background:var(--hotbg);color:var(--hot)}.n1{background:var(--zone);color:var(--blueink)}.n0{background:var(--zone);color:var(--mute)}
@@ -69,7 +70,7 @@ header .sub{color:#d6e0ff;font-size:14px;margin-top:3px}
     <label class="search"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" type="search" placeholder="Search a nursing home or city" aria-label="Search"></label>
     <div id="callCtl">
-      <div class="needseg" role="group" aria-label="Which places"><button data-need="now">Needs work now <span id="nNow"></span></button><button data-need="more">Worth a call too <span id="nMore"></span></button></div>
+      <div class="needseg" role="group" aria-label="Which places"><button data-need="remodel">Due for a remodel <span id="nRem"></span></button><button data-need="now">Open repairs <span id="nNow"></span></button><button data-need="all">Everyone <span id="nAll"></span></button></div>
       <div class="chips" id="areas" role="group" aria-label="Area"></div>
       <div class="chips sz" id="sizes" role="group" aria-label="Job size"></div>
       <div class="row2">
@@ -82,7 +83,7 @@ header .sub{color:#d6e0ff;font-size:14px;margin-top:3px}
         </select>
         <select id="sort" aria-label="Sort">
           <option value="best">Biggest jobs first</option>
-          <option value="money">Most money now first</option>
+          <option value="money">Biggest repair list first</option>
           <option value="spent">Spent the most before</option>
           <option value="lead">Most urgent first</option>
           <option value="near">Closest first</option>
@@ -119,6 +120,7 @@ main{padding-bottom:calc(96px + var(--safe-b))}
 .past a{color:var(--blueink);font-weight:600}.past a[href^="tel:"]{white-space:nowrap}.past a.tabs{font-size:13px;font-weight:500}
 .whoseg{display:grid;grid-template-columns:1fr 1fr;margin:4px 0 8px}
 .nearchk{display:flex;align-items:center;gap:8px;font-size:15px;margin:0 0 12px;min-height:44px}.nearchk input{width:20px;height:20px}
+.pill.due{background:light-dark(#e6f4ea,#10301c);color:light-dark(#0b6b2f,#7fdca0)}
 .sizewhy{font-size:13px;color:var(--mute);margin-top:4px}
 .dot::before{content:"·";margin-right:6px}
 .own{font-size:13px;color:var(--mute);margin-top:4px}
@@ -234,9 +236,12 @@ const STL=Object.fromEntries(ST);
 const AREAS=[["sa","Near San Antonio"],["Austin area","Austin"],["Houston area","Houston"],["Dallas-Fort Worth","Dallas–Fort Worth"],["all","All Texas"]];
 const AREAL=Object.fromEntries(AREAS);
 const PL={3:"Top lead",2:"Good lead",1:"Low"};
-const NL={2:"Needs work now",1:"Worth a call",0:"No current need"};
-const TL={3:"Big job",2:"Mid job",1:"Small job"};
-const SIZES=[["all","All job sizes"],["3","Big jobs"],["2","Mid jobs"],["1","Small jobs"]];
+const NL={2:"Open repairs",1:"Worth a call",0:""};
+const NEEDL={remodel:"Due for a remodel",now:"Open repairs",all:"Everyone"};
+const needOk=h=>ui.need==="remodel"?h.due:ui.need==="now"?h.nd===2:true;
+const rankOf=h=>h.t*1000+(h.due?400:0)+(h.nd===2?150:h.nd===1?50:0)+Math.min(h.beds||0,300)/2+((h.fin&&h.fin.ni>0)?40:0);
+const TL={3:"Big remodel",2:"Mid remodel",1:"Small remodel"};
+const SIZES=[["all","All sizes"],["3","Big ($1.5M+)"],["2","Mid ($750K+)"],["1","Small"]];
 const I={phone:'<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>',
  map:'<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
  doc:'<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>',
@@ -246,7 +251,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const $=id=>document.getElementById(id);
 const digits=s=>String(s||"").replace(/\D/g,"");
 let D=null,byId={},leads={},db=null,keep=new Set(),sheetId=null,sheetOpen=false,lastFocus=null;
-let ui={view:"call",area:"sa",size:"all",need:"now",show:"todo",sort:"best",q:"",n:20,open:{},more:{},min:{},allMin:false};
+let ui={view:"call",area:"sa",size:"all",need:"remodel",show:"todo",sort:"best",q:"",n:20,open:{},more:{},min:{},allMin:false};
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 ui.allMin=ls.get("stxc.allMin")==="1";
 
@@ -264,8 +269,9 @@ const inArea=h=>ui.area==="all"||(ui.area==="sa"?h.mi!=null&&h.mi<=75:h.reg===ui
 
 function moneyBlock(h,min){
   const m=margin()/100,F=h.fin||{},rows=[];
-  if(h.job[1]>0)rows.push(`<div><dt>Work there now</dt><dd><b>${range(h.job)}</b> <span>· your profit ${range(h.job.map(x=>x*m))}</span></dd></div>`);
-  rows.push(`<div><dt>If they go all in</dt><dd>${range(h.pot)} <span>· profit ${range(h.pot.map(x=>x*m))}</span></dd></div>`);
+  rows.push(`<div><dt>Full remodel</dt><dd><b>${range(h.pot)}</b> <span>· your profit ${range(h.pot.map(x=>x*m))}</span></dd></div>`);
+  rows.push(`<div><dt>One wing or phase</dt><dd>${range(h.pot.map(x=>x/4))} <span>· profit ${range(h.pot.map(x=>x/4*m))}</span></dd></div>`);
+  if(h.job[1]>0)rows.push(`<div><dt>Open repairs</dt><dd>${range(h.job)} <span>· an easy foot in the door</span></dd></div>`);
   if(!min&&F.rev!=null){
     const pm=F.rev>0&&F.ni!=null?Math.round(F.ni/F.rev*100):null;
     rows.push(`<div><dt>Their money${F.fy?" ("+F.fy+")":""}</dt><dd>Brings in ${money(F.rev)}/yr · ${F.ni==null?"profit unknown":F.ni>=0?`profit ${money(F.ni)}${pm!=null?` (${pm}%)`:""}`:`<span class="neg">loses ${money(-F.ni)}</span>`}${F.capex>0?` · put about ${money(F.capex)} into the building last year`:""}</dd></div>`);
@@ -293,7 +299,7 @@ function card(h){
   return `<article class="card" data-id="${esc(h.id)}">
   <h3>${esc(h.n)}</h3>
   ${pendingCall?.id===h.id&&pendingCall.back?callBanner(h):""}
-  <div class="tags"><span class="pill t${h.t}">${TL[h.t]}</span><span class="pill n${h.nd}">${NL[h.nd]}</span><span>${esc(h.city)}</span><span class="dot">${h.mi??"?"} mi</span><span class="dot">${h.beds} beds</span></div>
+  <div class="tags"><span class="pill t${h.t}">${TL[h.t]}</span>${h.due?`<span class="pill due">Due for a remodel</span>`:""}${h.nd?`<span class="pill n${h.nd}">${NL[h.nd]}</span>`:""}<span>${esc(h.city)}</span><span class="dot">${h.mi??"?"} mi</span><span class="dot">${h.beds} beds</span></div>
   ${(h.tw||[]).length?`<div class="sizewhy">Job size: ${esc(h.tw.join(" · "))}</div>`:""}
   ${moneyBlock(h,min)}
   ${pastLine(h)}
@@ -318,14 +324,14 @@ function callBanner(h){return `<div class="ask callask" role="group" aria-label=
   <button class="yes" data-after="email">Send them our info</button><button class="linkish" data-after="skip">Not now</button></div>`}
 function header(){
   $("title").textContent=ui.view==="call"?"Who to call next":ui.view==="arch"?"Who hires for big jobs":"Companies";
-  $("sub").textContent=ui.view==="call"?(ui.q.trim()?`Searching all ${D.homes.length.toLocaleString()} Texas nursing homes`:`${ui.need==="now"?"Needs work now":"Needs work + worth a call"} · ${AREAL[ui.area]} · ${ui.size==="all"?"all job sizes":TL[+ui.size].toLowerCase()+"s"} · ${$("show").selectedOptions[0].text.toLowerCase()} · ${$("sort").selectedOptions[0].text.toLowerCase()}`)
+  $("sub").textContent=ui.view==="call"?(ui.q.trim()?`Searching all ${D.homes.length.toLocaleString()} Texas nursing homes`:`${NEEDL[ui.need]} · ${AREAL[ui.area]} · ${ui.size==="all"?"all job sizes":TL[+ui.size].toLowerCase()+"s"} · ${$("show").selectedOptions[0].text.toLowerCase()} · ${$("sort").selectedOptions[0].text.toLowerCase()}`)
     :ui.view==="arch"?(ui.who==="own"?"Building owners who paid for nursing home projects in Texas. Many are landlords who pay for the big work.":"Architects who designed nursing home projects in Texas. Get on their bid lists.")
     :"Groups that run several buildings. One relationship can mean work at all of them.";
 }
 function renderCall(){
   const q=ui.q.trim().toLowerCase();
-  const rows=(q?D.homes.filter(h=>(h.n+" "+h.city).toLowerCase().includes(q)):D.homes.filter(h=>(ui.need==="now"?h.nd===2:h.nd>=1)&&inArea(h)&&matchShow(h)&&(ui.size==="all"||h.t===+ui.size)))
-    .sort(ui.sort==="near"?(a,b)=>(a.mi??999)-(b.mi??999):ui.sort==="lead"?(a,b)=>b.s-a.s:ui.sort==="money"?(a,b)=>jobMid(b)-jobMid(a)||b.pot[1]-a.pot[1]:ui.sort==="spent"?(a,b)=>(b.past?.tot||0)-(a.past?.tot||0)||jobMid(b)-jobMid(a):(a,b)=>(b.t-a.t)||(b.nd-a.nd)||(jobMid(b)-jobMid(a))||(b.s-a.s));
+  const rows=(q?D.homes.filter(h=>(h.n+" "+h.city).toLowerCase().includes(q)):D.homes.filter(h=>needOk(h)&&inArea(h)&&matchShow(h)&&(ui.size==="all"||h.t===+ui.size)))
+    .sort(ui.sort==="near"?(a,b)=>(a.mi??999)-(b.mi??999):ui.sort==="lead"?(a,b)=>b.s-a.s:ui.sort==="money"?(a,b)=>jobMid(b)-jobMid(a)||b.pot[1]-a.pot[1]:ui.sort==="spent"?(a,b)=>(b.past?.tot||0)-(a.past?.tot||0)||jobMid(b)-jobMid(a):(a,b)=>rankOf(b)-rankOf(a)||(b.pot[1]-a.pot[1]));
   $("count").textContent=q?`${rows.length} found`:`${rows.length} nursing homes`;
   $("list").innerHTML=rows.slice(0,ui.n).map(card).join("")||`<div class="card">Nobody left here. Try another area, or switch "Not called yet" to "Everyone".</div>`;
   $("minAll").hidden=!!q||!rows.length;$("minAll").textContent=ui.allMin?"Expand all":"Minimize all";
@@ -333,7 +339,7 @@ function renderCall(){
   header();
 }
 function renderCo(){
-  const q=ui.q.trim().toLowerCase(),bigs=g=>g.ids.reduce((a,i)=>a+(byId[i]?.nd===2?jobMid(byId[i]):0),0),gs=D.groups.filter(g=>!q||g.name.toLowerCase().includes(q)).sort((a,b)=>bigs(b)-bigs(a)||b.tx-a.tx);
+  const q=ui.q.trim().toLowerCase(),bigs=g=>g.ids.reduce((a,i)=>a+(byId[i]?.due?byId[i].pot[0]:0),0),gs=D.groups.filter(g=>!q||g.name.toLowerCase().includes(q)).sort((a,b)=>bigs(b)-bigs(a)||b.tx-a.tx);
   $("count").textContent=`${gs.length} companies`;
   $("list").innerHTML=gs.map(g=>{
     const hs=g.ids.map(i=>byId[i]).filter(Boolean).sort((a,b)=>(a.mi??999)-(b.mi??999)),tel=digits(g.ph),open=ui.open[g.name];
@@ -341,10 +347,10 @@ function renderCo(){
     <h3>${esc(g.name)}</h3>
     ${g.hq?`<div class="hq">Main office: ${esc(g.hq)}</div>`:""}
     ${(g.people||[]).length||(g.orgs||[]).length?`<dl class="keyp">${g.people.length?`<div><dt>Owners and leaders</dt><dd>${g.people.map(([n,k])=>`${esc(n)} <span>(${k} bldg${k>1?"s":""})</span>`).join(", ")}</dd></div>`:""}${g.orgs.length?`<div><dt>Companies behind it</dt><dd>${g.orgs.map(([n,k])=>`${esc(n)} <span>(${k})</span>`).join(", ")}</dd></div>`:""}</dl>`:""}
-    <div class="stats"><div><b>${g.tx}</b>Texas buildings</div><div><b>${hs.filter(h=>h.t===3).length}</b>big jobs</div><div><b>${hs.filter(h=>h.nd===2).length}</b>need work now</div><div><b>${money(hs.filter(h=>h.nd===2).reduce((a,h)=>a+jobMid(h),0))}</b>work there now</div></div>
+    <div class="stats"><div><b>${g.tx}</b>Texas buildings</div><div><b>${hs.filter(h=>h.due).length}</b>due for a remodel</div><div><b>${money(hs.filter(h=>h.due).reduce((a,h)=>a+h.pot[0],0))}+</b>in remodels due</div><div><b>${hs.filter(h=>h.nd===2).length}</b>with open repairs</div></div>
     ${tel?`<a class="call" href="tel:${tel}">${I.phone}Call main office ${esc(g.ph)}</a>`:`<div class="tip">No main office number on file. Call their closest building and ask who handles construction for the company.</div>`}
     <div class="acts" style="grid-template-columns:${g.web?"1fr 1fr":"1fr"}">${g.web?`<a href="https://${esc(g.web)}" target="_blank" rel="noopener">Website</a>`:""}<button data-toggle aria-expanded="${!!open}">${open?"Hide buildings":`See ${hs.length} buildings`}</button></div>
-    ${open?`<ul class="blist">${hs.map(h=>`<li><div class="t"><b>${esc(h.n)}</b>${esc(h.city)} · ${h.mi??"?"} mi · ${h.nd===2?"needs work now · "+range(h.job)+" · ":""}${esc(STL[status(h.id)])}</div><a href="tel:${digits(h.ph)}">Call</a></li>`).join("")}</ul>`:""}
+    ${open?`<ul class="blist">${hs.map(h=>`<li><div class="t"><b>${esc(h.n)}</b>${esc(h.city)} · ${h.mi??"?"} mi · ${h.due?"due for a remodel · "+range(h.pot)+" · ":h.nd===2?"open repairs · ":""}${esc(STL[status(h.id)])}</div><a href="tel:${digits(h.ph)}">Call</a></li>`).join("")}</ul>`:""}
     </article>`}).join("");
   $("minAll").hidden=true;$("more").innerHTML="";header();
 }
@@ -363,7 +369,7 @@ function renderArch(){
     <div class="stats"><div><b>${cnt}</b>nursing home project${cnt>1?"s":""}</div><div><b>${tot?money(tot):"?"}</b>total work</div><div><b>${last||"?"}</b>latest</div><div><b>${nr}</b>near San Antonio</div></div>
     ${ph?`<a class="call" href="tel:${digits(ph)}">${I.phone}Call ${esc(ph)}</a>`:`<div class="tip">No phone on file. Search the name online.</div>`}
     <div class="acts" style="grid-template-columns:1fr"><button data-toggle aria-expanded="${!!open}">${open?"Hide buildings":`See ${hs.length} building${hs.length>1?"s":""}`}</button></div>
-    ${open?`<ul class="blist">${hs.map(h=>`<li><div class="t"><b>${esc(h.n)}</b>${esc(h.city)} · ${h.mi??"?"} mi${h.nd===2?" · needs work now":""}</div><a href="tel:${digits(h.ph)}">Call</a></li>`).join("")}</ul>`:""}
+    ${open?`<ul class="blist">${hs.map(h=>`<li><div class="t"><b>${esc(h.n)}</b>${esc(h.city)} · ${h.mi??"?"} mi${h.due?" · due for a remodel":h.nd===2?" · open repairs":""}</div><a href="tel:${digits(h.ph)}">Call</a></li>`).join("")}</ul>`:""}
     </article>`}).join("")||`<div class="card">No matches.</div>`);
   $("minAll").hidden=true;$("more").innerHTML=rows.length>ui.n?`<button class="showmore" id="moreBtn">Show ${Math.min(20,rows.length-ui.n)} more</button>`:"";header();
 }
@@ -381,7 +387,7 @@ function render(){
   $("q").placeholder=ui.view==="call"?"Search a nursing home or city":ui.view==="arch"?"Search a name or city":"Search companies";
   $("areas").innerHTML=AREAS.map(([k,l])=>`<button data-area="${esc(k)}" aria-pressed="${ui.area===k}">${l}</button>`).join("");
   document.querySelectorAll("[data-need]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.need===ui.need));
-  if(D){const base=D.homes.filter(h=>inArea(h)&&matchShow(h)&&(ui.size==="all"||h.t===+ui.size));$("nNow").textContent=`(${base.filter(h=>h.nd===2).length})`;$("nMore").textContent=`(${base.filter(h=>h.nd>=1).length})`}
+  if(D){const base=D.homes.filter(h=>inArea(h)&&matchShow(h)&&(ui.size==="all"||h.t===+ui.size));$("nRem").textContent=`(${base.filter(h=>h.due).length})`;$("nNow").textContent=`(${base.filter(h=>h.nd===2).length})`;$("nAll").textContent=`(${base.length})`}
   $("sizes").innerHTML=SIZES.map(([k,l])=>`<button data-size="${k}" aria-pressed="${ui.size===k}">${l}</button>`).join("");
   $("show").value=ui.show;$("sort").value=ui.sort;$("q").value=ui.q;
   ui.view==="call"?renderCall():ui.view==="arch"?renderArch():renderCo();tally();
@@ -394,10 +400,11 @@ function closeSheet(){if(!sheetOpen)return;sheetOpen=false;$("sheet").classList.
   if(had&&D&&ui.view==="call"){const el=document.querySelector(`.card[data-id="${had}"]`);if(el)el.outerHTML=card(byId[had]);}
   const back=had&&document.querySelector(`.card[data-id="${had}"] [data-sheet]`);(back||lastFocus)?.focus?.({preventScroll:true})}
 function scriptSheet(){sheetId=null;openSheet(`<h2 id="sTitle">What to say</h2><div class="script">
-  <p><b>When they pick up:</b> "Hey, this is ____ with South Texas Construction. Who takes care of building repairs over there? Is that the administrator or your maintenance director?"</p>
-  <p><b>When you get the right person:</b> "We're a contractor out of San Antonio and we do a lot of work in nursing homes. Doors, walls, rooms, bathrooms, the stuff that comes up on fire inspections. I saw your last one had a few building items. Do you already have somebody lined up for that?"</p>
-  <p><b>If they do:</b> "No problem. Mind if I send you our info for next time? What's the best email for you?"</p>
-  <p><b>If they don't:</b> "I can come by this week, take a look and get you a price. It's free. What day works for you?"</p>
+  <p><b>When they pick up:</b> "Hey, this is ____ with South Texas Construction. Who handles remodels and building projects over there? Is that the administrator or your maintenance director?"</p>
+  <p><b>When you get the right person:</b> "We're a general contractor out of San Antonio. We do full remodels in nursing homes: resident rooms, bathrooms, nurse stations, dining and common areas, memory care. We do it in phases so nobody has to move out. Is anything like that planned for next year?"</p>
+  <p><b>If the card shows open repairs, add:</b> "I also saw your last inspection had a few building items. We can knock those out too."</p>
+  <p><b>If yes:</b> "Who's designing it, and is it going out to bid? We'd like to be on the list. Can I come walk the building?"</p>
+  <p><b>If not yet:</b> "No problem. Mind if I send you our info for when it comes up? What's the best email for you?"</p>
   <p><b>Before you hang up:</b> get their name and email, then tap <b>Email them our info</b> and pick <b>After the call</b>.</p>
   <p><b>Callback number:</b> (210) 367-6648</p>
   <h2 style="margin-top:18px">Landing the big ones</h2>
@@ -425,22 +432,30 @@ function draft(h,contact,me,mode){
   const RANK=["smoke walls","fire-rated walls","fire walls","sprinklers","corridor walls","fire-rated shafts","generator","HVAC","fire alarm","smoke detectors","electrical work","smoke doors","corridor doors","fire doors","exits","exits and ramps","exit stairs","corridors","oxygen room walls","oxygen storage room","kitchen hood","backup power","heating","elevator","emergency lights","exit lights","exit signs","door closers","door locks","outlets"];
   const rk=x=>{const i=RANK.indexOf(x);return i<0?99:i};
   const items=[...new Set(raw)].sort((a,b)=>rk(a)-rk(b)).slice(0,3),list=items.length>1?items.slice(0,-1).join(", ")+" and "+items.at(-1):items[0]||"";
-  const isNew=h.w.some(w=>w.startsWith("New owner")),open=!!h.oi;
-  let why;
-  if(list&&open)why=`I saw your last fire inspection wrote up a few building items, like the ${list}. That's the kind of work we do every week, and we work around the residents so nobody has to move.${h.rm?" We also do room and bathroom remodels if your rooms are on the list.":""}`;
-  else if(h.rm)why=`I saw your last health inspection wrote up some of the resident rooms. Room and bathroom remodels are a big part of what we do, and we work around the residents so nobody has to move.`;
-  else if(list)why=`I saw your last fire inspection had a few building items on it, like the ${list}. If any of that is still open, we can take care of it, and we work around the residents so nobody has to move.`;
-  else if(isNew)why=`I saw the building changed hands recently. New owners usually have a list of things they want fixed up, and that's what we do: rooms, bathrooms, flooring, ceilings, doors and the fire and safety items inspectors look at.`;
-  else why=`We do remodels and repairs in buildings that stay open: resident rooms, bathrooms, flooring, ceilings, doors and the fire and safety items inspectors look at.`;
+  const isNew=h.w.some(w=>w.startsWith("New owner")),lb=h.lastBig;
+  const WHAT="resident rooms and bathrooms, nurse stations, dining rooms and common areas, therapy gyms and memory care units, plus the flooring, ceilings, lighting and HVAC that go with them";
+  let hook;
+  if(lb&&lb[0]>=2016)hook=`I saw the renovation work done at ${h.n} in ${lb[0]}. If there's another phase planned, we'd like the chance to bid on it.`;
+  else if(isNew)hook=`I saw ${h.n} changed hands recently. New owners usually have a list of updates they want done, and we can handle all of it under one contract.`;
+  else if(h.due)hook=`${h.n} has been open since about ${h.yr}. If updates are on the list for next year, even one wing at a time, we'd like the chance to bid on them.`;
+  else hook=`If you have updates planned for next year, we'd like the chance to bid on them.`;
+  let extra="";
+  if(list&&h.rm)extra=`We can also take care of the ${list} from your last inspection, and the resident rooms the health inspectors wrote up, while we're there.`;
+  else if(list)extra=`We can also take care of the ${list} from your last inspection while we're there.`;
+  else if(h.rm)extra=`I also saw your last health inspection wrote up some resident rooms. Rooms are a big part of what we do.`;
+  const to=($("mTo")?.value||"").trim().toLowerCase(),multi=h.emN>2&&to===h.em?" We'd be glad to look at your other Texas buildings too.":"";
+  const body=`We do full remodels in nursing homes and assisted living: ${WHAT}. We work in phases around the residents, so nobody has to move out.
+
+${hook}${extra?" "+extra:""}${multi}`;
   if(mode==="after")return `${hi}
 
-Thanks for taking a minute to talk with me today. Like I mentioned, we're South Texas Construction By Design, a general contractor out of San Antonio, and a lot of our work is in nursing homes and assisted living.
+Thanks for taking a minute to talk with me today. Like I mentioned, we're South Texas Construction By Design, a general contractor out of San Antonio.
 
-${why}
+${body}
 
 You can see some of our work here: ${SITE}
 
-When's a good day for me to come by and take a look? The walkthrough and the estimate are free.
+When's a good day for me to come walk the building? The walkthrough and the estimate are free.
 
 Thanks again,
 ${name}
@@ -448,11 +463,11 @@ South Texas Construction By Design
 ${PHONE}`;
   return `${hi}
 
-My name is ${name}. I'm with South Texas Construction By Design, a general contractor out of San Antonio. A lot of our work is in nursing homes and assisted living.
+My name is ${name}. I'm with South Texas Construction By Design, a general contractor out of San Antonio.
 
-${why}
+${body}
 
-If you already have someone on it, no worries. If not, I'd be glad to come take a look and get you a price. No charge for that.
+Would you have 20 minutes in the next couple of weeks for me to walk the building with you? The walkthrough and estimate are free. If someone else handles remodels and capital projects for your company, I'd appreciate a name.
 
 You can see some of our work here: ${SITE}
 Best number to reach me is ${PHONE}. I'll also give you a call in the next day or two.
@@ -461,7 +476,7 @@ Thanks,
 ${name}
 South Texas Construction By Design`;
 }
-const subjFor=(h,mode)=>mode==="after"?"Good talking with you today":`${h.n}: repair work`;
+const subjFor=(h,mode)=>mode==="after"?"Good talking with you today":`${h.n}: remodel work`;
 function mailVals(){return{to:$("mTo").value.trim(),contact:$("mName").value.trim(),me:$("mMe").value.trim(),subj:$("mSubj").value,body:$("mBody").value}}
 function refreshMail(){
   if(!$("mTo"))return;const v=mailVals(),h=byId[mailId];
@@ -569,7 +584,7 @@ async function saveNote(){const box=$("noteBox");if(!box||!sheetId)return;const 
 async function finish(){if($("marginIn")){setTimeout(()=>{if(D&&ui.view==="call")renderCall();else if(D)view()},0)}await saveNote();await saveContact();closeSheet()}
 
 document.addEventListener("click",async e=>{
-  const g=e.target.closest(".tally [data-go]");if(g){ui.view="call";ui.show=g.dataset.go;ui.need="more";ui.area="all";ui.size="all";ui.q="";ui.n=20;keep.clear();render();$("callCtl").scrollIntoView({behavior:"smooth"});return}
+  const g=e.target.closest(".tally [data-go]");if(g){ui.view="call";ui.show=g.dataset.go;ui.need="all";ui.area="all";ui.size="all";ui.q="";ui.n=20;keep.clear();render();$("callCtl").scrollIntoView({behavior:"smooth"});return}
   const t=e.target.closest("button");if(!t)return;
   if(t.id==="tCall"||t.id==="tCo"||t.id==="tArch"){const v=t.id==="tCall"?"call":t.id==="tArch"?"arch":"co";if(v!==ui.view){ui.view=v;ui.q="";ui.n=20;location.hash=v==="call"?"calls":v==="arch"?"hires":"companies";render();scrollTo({top:0})}return}
   if(t.dataset.who){ui.who=t.dataset.who;ui.n=20;renderArch();return}
@@ -647,10 +662,10 @@ document.addEventListener("change",e=>{if(e.target.id==="nearOnly"){ui.anear=e.t
 addEventListener("hashchange",()=>{const v=hashView();if(v!==ui.view){ui.view=v;render()}});
 
 function start(saved){
-  Object.assign(ui,saved||{});if(location.hash==="#companies"||location.hash==="#hires")ui.view=hashView();
+  Object.assign(ui,saved||{});if(!["remodel","now","all"].includes(ui.need))ui.need="remodel";if(location.hash==="#companies"||location.hash==="#hires")ui.view=hashView();
   $("list").innerHTML=`<div class="card">Loading the list…</div>`;
   fetch("data.json").then(r=>r.json()).then(d=>{D=d;for(const h of d.homes)byId[h.id]=h;
-    $("src").textContent=`Medicare inspection data as of ${d.asOf}. "Open items" are fire-inspection problems Medicare still shows as not cleared. Dollar figures are rough planning estimates, not bids: open items are priced by type and building size, room work at $500–$2,500 per bed, and a full remodel at $12K–$17K per bed, the range of recent Texas nursing home remodels registered with the state. "Their money" comes from each building's latest Medicare cost report. "Spent before," past projects, architects and building owners come from the Texas TDLR TABS registry, which every project over $50K has to file with.`;render()})
+    $("src").textContent=`"Due for a remodel" means open 20+ years with no remodel over $250K filed with the state in the last 10 years. "One wing or phase" is a quarter of the full remodel. Medicare inspection data as of ${d.asOf}. "Open repairs" are fire-inspection problems Medicare still shows as not cleared. Dollar figures are rough planning estimates, not bids: open items are priced by type and building size, room work at $500–$2,500 per bed, and a full remodel at $12K–$17K per bed, the range of recent Texas nursing home remodels registered with the state. "Their money" comes from each building's latest Medicare cost report. "Spent before," past projects, architects and building owners come from the Texas TDLR TABS registry, which every project over $50K has to file with.`;render()})
     .catch(()=>{$("list").innerHTML=`<div class="card">The list didn't load. Refresh to try again.</div>`});
   tally();
   loadLeads();
