@@ -52,6 +52,11 @@ header .sub{color:#d6e0ff;font-size:14px;margin-top:3px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:10px 14px 2px;margin:0 -14px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:19px;background:var(--card);font-size:15px;font-weight:500}
+.needseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:10px;background:var(--zone);padding:4px;border-radius:12px}
+.needseg button{min-height:44px;border:0;border-radius:9px;background:transparent;font-weight:600;font-size:14px;color:var(--mute);padding:4px 6px}
+.needseg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.needseg span{font-weight:500;opacity:.75}
+.n2{background:var(--hotbg);color:var(--hot)}.n1{background:var(--zone);color:var(--blueink)}.n0{background:var(--zone);color:var(--mute)}
 .chips.sz{padding-top:6px}
 .chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
@@ -64,6 +69,7 @@ header .sub{color:#d6e0ff;font-size:14px;margin-top:3px}
     <label class="search"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" type="search" placeholder="Search a nursing home or city" aria-label="Search"></label>
     <div id="callCtl">
+      <div class="needseg" role="group" aria-label="Which places"><button data-need="now">Needs work now <span id="nNow"></span></button><button data-need="more">Worth a call too <span id="nMore"></span></button></div>
       <div class="chips" id="areas" role="group" aria-label="Area"></div>
       <div class="chips sz" id="sizes" role="group" aria-label="Job size"></div>
       <div class="row2">
@@ -178,7 +184,13 @@ nav.tabbar svg{width:22px;height:22px}
 .open3{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .open3 a{display:flex;align-items:center;justify-content:center;height:50px;border-radius:12px;border:1px solid var(--line);background:var(--zone);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;text-align:center}
 .open3 a.go{background:var(--blue);border-color:var(--blue);color:#fff}
-.open3 a:last-child{grid-column:1/-1}
+.open3 a.go{grid-column:1/-1}
+.open3 button{height:50px;border-radius:12px;border:1px solid var(--line);background:var(--zone);font-weight:600;font-size:15px}
+.ask{color:var(--ink);display:grid;gap:8px;margin-top:10px;padding:12px;border-radius:12px;background:light-dark(#e9f7ee,#12301f);text-align:left}
+.ask b{font-size:15px}.ask .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ask button{height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:15px}
+.callask{margin:10px 0 4px}.callask .linkish{height:auto}
+.ask button.yes{background:#137a3a;border-color:#137a3a;color:#fff}
 .copy3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .copy3 button{height:46px;border-radius:12px;border:1px solid var(--line);background:var(--zone);font-weight:600;font-size:14px;padding:0 4px}
 .hint{font-size:13px;color:var(--mute);margin-top:6px}
@@ -198,6 +210,7 @@ const STL=Object.fromEntries(ST);
 const AREAS=[["sa","Near San Antonio"],["Austin area","Austin"],["Houston area","Houston"],["Dallas-Fort Worth","Dallas–Fort Worth"],["all","All Texas"]];
 const AREAL=Object.fromEntries(AREAS);
 const PL={3:"Top lead",2:"Good lead",1:"Low"};
+const NL={2:"Needs work now",1:"Worth a call",0:"No current need"};
 const TL={3:"Big job",2:"Mid job",1:"Small job"};
 const SIZES=[["all","All job sizes"],["3","Big jobs"],["2","Mid jobs"],["1","Small jobs"]];
 const I={phone:'<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>',
@@ -209,7 +222,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const $=id=>document.getElementById(id);
 const digits=s=>String(s||"").replace(/\D/g,"");
 let D=null,byId={},leads={},db=null,keep=new Set(),sheetId=null,sheetOpen=false,lastFocus=null;
-let ui={view:"call",area:"sa",size:"all",show:"todo",sort:"best",q:"",n:20,open:{},more:{},min:{},allMin:false};
+let ui={view:"call",area:"sa",size:"all",need:"now",show:"todo",sort:"best",q:"",n:20,open:{},more:{},min:{},allMin:false};
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 ui.allMin=ls.get("stxc.allMin")==="1";
 
@@ -229,13 +242,14 @@ function card(h){
   const map="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(h.n+", "+h.addr);
   return `<article class="card" data-id="${esc(h.id)}">
   <h3>${esc(h.n)}</h3>
-  <div class="tags"><span class="pill t${h.t}">${TL[h.t]}</span><span class="pill p${h.p}">${PL[h.p]}</span><span>${esc(h.city)}</span><span class="dot">${h.mi??"?"} mi</span><span class="dot">${h.beds} beds</span></div>
+  ${pendingCall?.id===h.id&&pendingCall.back?callBanner(h):""}
+  <div class="tags"><span class="pill t${h.t}">${TL[h.t]}</span><span class="pill n${h.nd}">${NL[h.nd]}</span><span>${esc(h.city)}</span><span class="dot">${h.mi??"?"} mi</span><span class="dot">${h.beds} beds</span></div>
   <div class="sizewhy">Job size: ${esc((h.tw||[]).join(" · "))}</div>
   ${h.own?`<div class="own">Run by ${esc(h.own)}</div>`:""}
   <ul class="why">${shown.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
   ${why.length>2?`<button class="morew" data-more aria-expanded="${!min}">${min?`Show all details (+${why.length-2})`:"Minimize"}</button>`:""}
   ${min?"":whoList(h)}
-  <a class="call" href="tel:${digits(h.ph)}">${I.phone}Call ${esc(h.ph)}</a>
+  <a class="call" data-call href="tel:${digits(h.ph)}">${I.phone}Call ${esc(h.ph)}</a>
   <div class="acts2"><a href="${map}" target="_blank" rel="noopener">${I.map}Map</a><a href="https://www.medicare.gov/care-compare/details/nursing-home/${esc(h.id)}" target="_blank" rel="noopener">${I.doc}Inspection report</a></div>
   <div class="st" role="group" aria-label="Status for ${esc(h.n)}">${ST.map(([k,l])=>`<button data-st="${k}" aria-pressed="${s===k}">${l}</button>`).join("")}</div>
   <textarea data-note aria-label="Notes for ${esc(h.n)}" placeholder="Notes: who you talked to, what they need, when to call back">${esc(L.note||"")}</textarea>
@@ -243,15 +257,18 @@ function card(h){
   <button class="mailbtn" data-email>${I.mail}${L.emailedAt?"Email again":"Email them our info"}</button>
 </article>`}
 
+function callBanner(h){return `<div class="ask callask" role="group" aria-label="How did the call go"><b>Back from the call. How'd it go?</b>
+  <div class="row"><button data-after="none">No answer</button><button data-after="vm">Left a voicemail</button><button data-after="talked">Talked to them</button><button data-after="meeting">Set a meeting</button></div>
+  <button class="yes" data-after="email">Send them our info</button><button class="linkish" data-after="skip">Not now</button></div>`}
 function header(){
   $("title").textContent=ui.view==="call"?"Who to call next":"Companies";
-  $("sub").textContent=ui.view==="call"?(ui.q.trim()?`Searching all ${D.homes.length.toLocaleString()} Texas nursing homes`:`${AREAL[ui.area]} · ${ui.size==="all"?"all job sizes":TL[+ui.size].toLowerCase()+"s"} · ${$("show").selectedOptions[0].text.toLowerCase()} · ${$("sort").selectedOptions[0].text.toLowerCase()}`)
+  $("sub").textContent=ui.view==="call"?(ui.q.trim()?`Searching all ${D.homes.length.toLocaleString()} Texas nursing homes`:`${ui.need==="now"?"Needs work now":"Needs work + worth a call"} · ${AREAL[ui.area]} · ${ui.size==="all"?"all job sizes":TL[+ui.size].toLowerCase()+"s"} · ${$("show").selectedOptions[0].text.toLowerCase()} · ${$("sort").selectedOptions[0].text.toLowerCase()}`)
     :"Groups that run several buildings. One relationship can mean work at all of them.";
 }
 function renderCall(){
   const q=ui.q.trim().toLowerCase();
-  const rows=(q?D.homes.filter(h=>(h.n+" "+h.city).toLowerCase().includes(q)):D.homes.filter(h=>h.p>=2&&inArea(h)&&matchShow(h)&&(ui.size==="all"||h.t===+ui.size)))
-    .sort(ui.sort==="near"?(a,b)=>(a.mi??999)-(b.mi??999):ui.sort==="lead"?(a,b)=>b.s-a.s:(a,b)=>(b.t-a.t)||(b.s-a.s));
+  const rows=(q?D.homes.filter(h=>(h.n+" "+h.city).toLowerCase().includes(q)):D.homes.filter(h=>(ui.need==="now"?h.nd===2:h.nd>=1)&&inArea(h)&&matchShow(h)&&(ui.size==="all"||h.t===+ui.size)))
+    .sort(ui.sort==="near"?(a,b)=>(a.mi??999)-(b.mi??999):ui.sort==="lead"?(a,b)=>b.s-a.s:(a,b)=>(b.t-a.t)||(b.nd-a.nd)||(b.s-a.s));
   $("count").textContent=q?`${rows.length} found`:`${rows.length} nursing homes`;
   $("list").innerHTML=rows.slice(0,ui.n).map(card).join("")||`<div class="card">Nobody left here. Try another area, or switch "Not called yet" to "Everyone".</div>`;
   $("minAll").hidden=!!q||!rows.length;$("minAll").textContent=ui.allMin?"Expand all":"Minimize all";
@@ -259,7 +276,7 @@ function renderCall(){
   header();
 }
 function renderCo(){
-  const q=ui.q.trim().toLowerCase(),bigs=g=>g.ids.filter(i=>byId[i]?.t===3).length,gs=D.groups.filter(g=>!q||g.name.toLowerCase().includes(q)).sort((a,b)=>bigs(b)-bigs(a)||b.tx-a.tx);
+  const q=ui.q.trim().toLowerCase(),bigs=g=>g.ids.filter(i=>byId[i]?.nd===2).length*10+g.ids.filter(i=>byId[i]?.t===3).length,gs=D.groups.filter(g=>!q||g.name.toLowerCase().includes(q)).sort((a,b)=>bigs(b)-bigs(a)||b.tx-a.tx);
   $("count").textContent=`${gs.length} companies`;
   $("list").innerHTML=gs.map(g=>{
     const hs=g.ids.map(i=>byId[i]).filter(Boolean).sort((a,b)=>(a.mi??999)-(b.mi??999)),tel=digits(g.ph),open=ui.open[g.name];
@@ -267,7 +284,7 @@ function renderCo(){
     <h3>${esc(g.name)}</h3>
     ${g.hq?`<div class="hq">Main office: ${esc(g.hq)}</div>`:""}
     ${(g.people||[]).length||(g.orgs||[]).length?`<dl class="keyp">${g.people.length?`<div><dt>Owners and leaders</dt><dd>${g.people.map(([n,k])=>`${esc(n)} <span>(${k} bldg${k>1?"s":""})</span>`).join(", ")}</dd></div>`:""}${g.orgs.length?`<div><dt>Companies behind it</dt><dd>${g.orgs.map(([n,k])=>`${esc(n)} <span>(${k})</span>`).join(", ")}</dd></div>`:""}</dl>`:""}
-    <div class="stats"><div><b>${g.tx}</b>Texas buildings</div><div><b>${hs.filter(h=>h.t===3).length}</b>big jobs</div><div><b>${g.open}</b>open items</div></div>
+    <div class="stats"><div><b>${g.tx}</b>Texas buildings</div><div><b>${hs.filter(h=>h.t===3).length}</b>big jobs</div><div><b>${hs.filter(h=>h.nd===2).length}</b>need work now</div></div>
     ${tel?`<a class="call" href="tel:${tel}">${I.phone}Call main office ${esc(g.ph)}</a>`:`<div class="tip">No main office number on file. Call their closest building and ask who handles construction for the company.</div>`}
     <div class="acts" style="grid-template-columns:${g.web?"1fr 1fr":"1fr"}">${g.web?`<a href="https://${esc(g.web)}" target="_blank" rel="noopener">Website</a>`:""}<button data-toggle aria-expanded="${!!open}">${open?"Hide buildings":`See ${hs.length} buildings`}</button></div>
     ${open?`<ul class="blist">${hs.map(h=>`<li><div class="t"><b>${esc(h.n)}</b>${esc(h.city)} · ${h.mi??"?"} mi · ${esc(STL[status(h.id)])}</div><a href="tel:${digits(h.ph)}">Call</a></li>`).join("")}</ul>`:""}
@@ -284,6 +301,8 @@ function render(){
   $("callCtl").hidden=ui.view!=="call";
   $("q").placeholder=ui.view==="call"?"Search a nursing home or city":"Search companies";
   $("areas").innerHTML=AREAS.map(([k,l])=>`<button data-area="${esc(k)}" aria-pressed="${ui.area===k}">${l}</button>`).join("");
+  document.querySelectorAll("[data-need]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.need===ui.need));
+  if(D){const base=D.homes.filter(h=>inArea(h)&&matchShow(h)&&(ui.size==="all"||h.t===+ui.size));$("nNow").textContent=`(${base.filter(h=>h.nd===2).length})`;$("nMore").textContent=`(${base.filter(h=>h.nd>=1).length})`}
   $("sizes").innerHTML=SIZES.map(([k,l])=>`<button data-size="${k}" aria-pressed="${ui.size===k}">${l}</button>`).join("");
   $("show").value=ui.show;$("sort").value=ui.sort;$("q").value=ui.q;
   ui.view==="call"?renderCall():renderCo();tally();
@@ -311,10 +330,13 @@ function draft(h,contact,me,mode){
   const first=(contact||"").trim().split(/\s+/)[0],hi=first?`Hi ${first},`:"Hi,",name=(me||"").trim()||"____";
   const PLAIN={"door hold-opens":"door closers","electrical/gas install":"electrical work","smoke barrier walls":"smoke walls","smoke barrier doors":"smoke doors","fire-rated walls":"fire-rated walls","sprinkler installation":"sprinklers","sprinkler supervision":"sprinklers","fire alarm coverage":"fire alarm","fire alarm signaling":"fire alarm","fire alarm initiation":"fire alarm","smoke detection":"smoke detectors","exit door locks":"door locks","room door locks":"door locks","exit lighting":"exit lights","emergency lighting":"emergency lights","bedside receptacles":"outlets","grounded receptacles":"outlets","receptacle marking":"outlets","vented heating":"heating","corridor windows":"corridor windows","shaft enclosures":"fire-rated shafts","interior wall fire rating":"wall finishes","areas open to corridors":"corridor walls","corridor walls":"corridor walls","smoke compartments":"smoke walls","smoke door openings":"smoke doors","fire-resistive separations":"fire walls","2-hour firewall":"fire walls","kitchen hood protection":"kitchen hood","oxygen room fire barriers":"oxygen room walls","medical gas storage rooms":"oxygen storage room","exit access":"exits","horizontal exits":"exits","exit spacing":"exits","dead-end corridors":"corridors","corridor width/obstruction":"corridors","ramps/exits/areas of refuge":"exits and ramps","exit stairs":"exit stairs","elevator fire control":"elevator","generator":"generator","generator alarm panel":"generator","life-support power":"backup power","alarm backup power":"backup power","HVAC":"HVAC","exit signs":"exit signs","corridor doors":"corridor doors","fire door inspection":"fire doors","wall materials":"walls"};
   const raw=(h.oi||h.ri||"").replace(/\s*\([^)]*\)/g,"").split(/,\s*/).map(x=>PLAIN[x.trim()]).filter(Boolean);
-  const items=[...new Set(raw)].slice(0,3),list=items.length>1?items.slice(0,-1).join(", ")+" and "+items.at(-1):items[0]||"";
+  const RANK=["smoke walls","fire-rated walls","fire walls","sprinklers","corridor walls","fire-rated shafts","generator","HVAC","fire alarm","smoke detectors","electrical work","smoke doors","corridor doors","fire doors","exits","exits and ramps","exit stairs","corridors","oxygen room walls","oxygen storage room","kitchen hood","backup power","heating","elevator","emergency lights","exit lights","exit signs","door closers","door locks","outlets"];
+  const rk=x=>{const i=RANK.indexOf(x);return i<0?99:i};
+  const items=[...new Set(raw)].sort((a,b)=>rk(a)-rk(b)).slice(0,3),list=items.length>1?items.slice(0,-1).join(", ")+" and "+items.at(-1):items[0]||"";
   const isNew=h.w.some(w=>w.startsWith("New owner")),open=!!h.oi;
   let why;
-  if(list&&open)why=`I saw your last fire inspection wrote up a few building items, like the ${list}. That's the kind of work we do every week, and we work around the residents so nobody has to move.`;
+  if(list&&open)why=`I saw your last fire inspection wrote up a few building items, like the ${list}. That's the kind of work we do every week, and we work around the residents so nobody has to move.${h.rm?" We also do room and bathroom remodels if your rooms are on the list.":""}`;
+  else if(h.rm)why=`I saw your last health inspection wrote up some of the resident rooms. Room and bathroom remodels are a big part of what we do, and we work around the residents so nobody has to move.`;
   else if(list)why=`I saw your last fire inspection had a few building items on it, like the ${list}. If any of that is still open, we can take care of it, and we work around the residents so nobody has to move.`;
   else if(isNew)why=`I saw the building changed hands recently. New owners usually have a list of things they want fixed up, and that's what we do: rooms, bathrooms, flooring, ceilings, doors and the fire and safety items inspectors look at.`;
   else why=`We do remodels and repairs in buildings that stay open: resident rooms, bathrooms, flooring, ceilings, doors and the fire and safety items inspectors look at.`;
@@ -355,8 +377,6 @@ function refreshMail(){
   if(!subjEdited)$("mSubj").value=subjFor(h,mailMode);
   document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===mailMode));
   const b=$("mBody").value,e=encodeURIComponent;
-  $("gmailA").href=`https://mail.google.com/mail/?view=cm&fs=1&to=${e(v.to)}&su=${e(v.subj)}&body=${e(b)}`;
-  $("yahooA").href=`https://compose.mail.yahoo.com/?to=${e(v.to)}&subject=${e(v.subj)}&body=${e(b)}`;
   $("mailtoA").href=`mailto:${e(v.to)}?subject=${e(v.subj)}&body=${e(b)}`;
   $("mHint").textContent=v.to&&!validEmail(v.to)?"Check the email address.":"";
 }
@@ -371,8 +391,8 @@ function emailSheet(id){
   <label for="mBody">Message (edit anything)</label><textarea class="body" id="mBody"></textarea>
   <div class="hint" id="mHint"></div>
   <p class="step">Send it from your own email</p>
-  <div class="open3"><a id="gmailA" class="go" href="#" target="_blank" rel="noopener">Open in Gmail</a><a id="yahooA" class="go" href="#" target="_blank" rel="noopener">Open in Yahoo Mail</a><a id="mailtoA" href="#" target="_blank" rel="noopener">Phone mail app</a></div>
-  <p class="hint">Opens a new email with everything filled in. Check it, then tap Send. If nothing opens, copy and paste instead:</p>
+  <div class="open3"><a id="mailtoA" class="go" href="#" data-open="mail">Open in my email app</a><button data-open="gmail">Gmail</button><button data-open="yahoo">Yahoo Mail</button></div>
+  <p class="hint">Opens a new email with everything filled in. Check it, then tap Send. If nothing opens, copy and paste:</p>
   <div class="copy3"><button data-copy="to">Copy address</button><button data-copy="subj">Copy subject</button><button data-copy="body">Copy message</button></div>
   <button class="done ghost" id="markSent">I sent it</button>
   <div class="saved" id="savedMsg">${L.emailedAt?"Last emailed "+esc(new Date(L.emailedAt).toLocaleDateString()):""}</div>`,"#mTo");
@@ -386,16 +406,40 @@ async function copyPart(which){
   try{await navigator.clipboard.writeText(txt);$("savedMsg").textContent=label+" copied. Paste it into your email."}
   catch(e){const el=which==="to"?$("mTo"):which==="subj"?$("mSubj"):$("mBody");el.focus();el.select();$("savedMsg").textContent="Press and hold, then Copy."}
 }
-async function markSent(){const v=mailVals();await save(mailId,{emailedAt:Date.now(),...(validEmail(v.to)?{email:v.to}:{}),contact:v.contact});$("savedMsg").textContent="Marked as emailed.";$("markSent").textContent="Marked as emailed"}
+const UA=navigator.userAgent,IOS=/iP(hone|ad|od)/.test(UA)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),ANDROID=/Android/i.test(UA),ON_PHONE=IOS||ANDROID;
+let pendingMail=null,pendingCall=null,wentAway=false;
+// Try a phone app first; if it isn't installed (the page never leaves), fall back to the website.
+function tryApp(appUrl,webUrl){
+  let left=false;const off=()=>{if(document.visibilityState==="hidden")left=true};
+  document.addEventListener("visibilitychange",off);
+  location.href=appUrl;
+  setTimeout(()=>{document.removeEventListener("visibilitychange",off);if(!left&&document.visibilityState==="visible")location.href=webUrl},1600);
+}
+function openMail(kind){
+  const v=mailVals(),b=$("mBody").value,e=encodeURIComponent;
+  if(!validEmail(v.to)&&kind!=="mail"){$("mHint").textContent="Add their email first, or use Copy.";$("mTo").focus();return false}
+  const gweb=`https://mail.google.com/mail/?view=cm&fs=1&to=${e(v.to)}&su=${e(v.subj)}&body=${e(b)}`;
+  const yweb=`https://compose.mail.yahoo.com/?to=${e(v.to)}&subject=${e(v.subj)}&body=${e(b)}`;
+  pendingMail={id:mailId,at:Date.now()};wentAway=false;saveContact(true);
+  if(kind==="gmail"){if(IOS)tryApp(`googlegmail://co?to=${e(v.to)}&subject=${e(v.subj)}&body=${e(b)}`,gweb);else if(ANDROID)location.href=`mailto:${e(v.to)}?subject=${e(v.subj)}&body=${e(b)}`;else window.open(gweb,"_blank","noopener")}
+  if(kind==="yahoo"){if(IOS)tryApp(`ymail://mail/compose?to=${e(v.to)}&subject=${e(v.subj)}&body=${e(b)}`,yweb);else window.open(yweb,"_blank","noopener")}
+  if(!ON_PHONE)setTimeout(askSent,900);
+  return true;
+}
+function askSent(){
+  if(!pendingMail||pendingMail.id!==mailId||!$("savedMsg"))return;
+  $("savedMsg").innerHTML='<div class="ask"><b>Did the email go out?</b><div class="row"><button class="yes" id="sentYes">Yes, it\'s sent</button><button id="sentNo">Not yet</button></div></div>';
+}
+async function markSent(){const v=mailVals();await save(mailId,{emailedAt:Date.now(),...(validEmail(v.to)?{email:v.to}:{}),contact:v.contact});pendingMail=null;$("savedMsg").textContent="Marked as emailed.";$("markSent").textContent="Marked as emailed"}
 document.addEventListener("input",e=>{
   if(!mailId||!$("mTo"))return;const id=e.target.id;
   if(id==="mBody")bodyEdited=true;if(id==="mSubj")subjEdited=true;if(id==="mMe")ls.set("stxc.me",e.target.value.trim());
   if(["mTo","mName","mMe","mSubj","mBody"].includes(id))refreshMail();
 });
-async function saveContact(){
+async function saveContact(keepOpen){
   if(!mailId||!$("mTo"))return;const v=mailVals(),L=leads[mailId]||{},p={};
   if(validEmail(v.to)&&v.to!==(L.email||""))p.email=v.to;if(v.contact!==(L.contact||""))p.contact=v.contact;
-  if(Object.keys(p).length)await save(mailId,p);mailId=null;
+  const id=mailId;if(!keepOpen)mailId=null;if(Object.keys(p).length)await save(id,p);
 }
 async function save(id,patch){
   leads[id]={status:"todo",note:"",...(leads[id]||{}),...patch,at:Date.now()};keep.add(id);
@@ -427,6 +471,7 @@ document.addEventListener("click",async e=>{
   if(t.id==="tCall"||t.id==="tCo"){const v=t.id==="tCall"?"call":"co";if(v!==ui.view){ui.view=v;ui.q="";ui.n=20;location.hash=v==="call"?"calls":"companies";render();scrollTo({top:0})}return}
   if(t.id==="tScript"){scriptSheet();return}
   if(t.id==="sClose"||t.id==="doneBtn"){await finish();return}
+  if(t.dataset.need){ui.need=t.dataset.need;ui.n=20;keep.clear();render();return}
   if(t.dataset.size){ui.size=t.dataset.size;ui.n=20;keep.clear();render();return}
   if(t.dataset.area){ui.area=t.dataset.area;ui.n=20;keep.clear();render();return}
   if(t.id==="moreBtn"){ui.n+=20;renderCall();return}
@@ -436,15 +481,50 @@ document.addEventListener("click",async e=>{
   if(t.dataset.mode){if(bodyEdited&&!await askReset())return;mailMode=t.dataset.mode;bodyEdited=false;subjEdited=false;refreshMail();return}
   if(t.dataset.copy){copyPart(t.dataset.copy);return}
   if(t.id==="markSent"){markSent();return}
+  if(t.dataset.open&&t.tagName==="BUTTON"){openMail(t.dataset.open);return}
+  if(t.id==="sentYes"){markSent();return}
+  if(t.id==="sentNo"){pendingMail=null;$("savedMsg").textContent="No problem. It's still here when you're ready.";return}
+  if(t.dataset.after){await afterCall(t.closest(".card").dataset.id,t.dataset.after);return}
   if(t.dataset.st){const c=t.closest(".card"),id=c.dataset.id;c.querySelectorAll("[data-st]").forEach(b=>b.setAttribute("aria-pressed",b===t));
-    const ok=await save(id,{status:t.dataset.st});c.querySelector("[data-saved]").textContent=ok?"Saved":"Not saved in this view";tally();return}
+    if(pendingCall?.id===id)pendingCall=null;const ok=await save(id,{status:t.dataset.st});c.querySelector("[data-saved]").textContent=ok?"Saved":"Couldn't save. Check your signal.";tally();return}
   if(t.dataset.toggle!==undefined){const n=t.closest("[data-co]").dataset.co;ui.open[n]=!ui.open[n];renderCo();return}
   if(t.dataset.pick){$("sheet").querySelectorAll("[data-pick]").forEach(b=>b.setAttribute("aria-pressed",b===t));
     const ok=await save(sheetId,{status:t.dataset.pick});$("savedMsg").textContent=ok?"Saved":"Not saved in this view";tally()}
 });
 $("scrim").addEventListener("click",finish);
-document.addEventListener("change",async e=>{if(!e.target.matches(".card [data-note]"))return;const c=e.target.closest(".card");
-  const ok=await save(c.dataset.id,{note:e.target.value.slice(0,2000)});c.querySelector("[data-saved]").textContent=ok?"Note saved":"Not saved in this view"});
+// Links that leave the app: remember what was going on so we can pick it back up.
+document.addEventListener("click",e=>{
+  const a=e.target.closest("a");if(!a)return;
+  if(a.dataset.call!==undefined){const c=a.closest(".card");if(c){pendingCall={id:c.dataset.id,at:Date.now()};keep.add(c.dataset.id);wentAway=false}}
+  if(a.dataset.open==="mail"){if(!openMail("mail"))e.preventDefault()}
+},true);
+async function afterCall(id,what){
+  const L=leads[id]||{},day=new Date().toLocaleDateString(undefined,{month:"short",day:"numeric"});
+  const addNote=t=>((L.note||"").trim()?L.note.trim()+"\n":"")+t;
+  pendingCall=null;
+  if(what==="none")await save(id,{note:addNote(`No answer, ${day}`)});
+  if(what==="vm")await save(id,{status:L.status&&L.status!=="todo"?L.status:"called",note:addNote(`Left a voicemail, ${day}`)});
+  if(what==="talked")await save(id,{status:L.status&&!["todo","called"].includes(L.status)?L.status:"called"});
+  if(what==="meeting")await save(id,{status:"meeting"});
+  const el=document.querySelector(`.card[data-id="${id}"]`);if(el)el.outerHTML=card(byId[id]);
+  if(what==="email"){if((L.status||"todo")==="todo")await save(id,{status:"called"});const c=document.querySelector(`.card[data-id="${id}"]`);if(c)c.outerHTML=card(byId[id]);emailSheet(id);mailMode="after";bodyEdited=false;subjEdited=false;refreshMail();return}
+  if(what==="talked"||what==="meeting"){const n=document.querySelector(`.card[data-id="${id}"] [data-note]`);if(n){n.focus({preventScroll:true});n.scrollIntoView({block:"center",behavior:"smooth"})}}
+  const sv=document.querySelector(`.card[data-id="${id}"] [data-saved]`);if(sv&&what!=="skip")sv.textContent="Saved";
+}
+function backInApp(){
+  if(pendingMail&&sheetOpen&&mailId===pendingMail.id&&Date.now()-pendingMail.at<6*3600e3){askSent();return}
+  if(pendingCall&&Date.now()-pendingCall.at<6*3600e3&&ui.view==="call"&&!sheetOpen){
+    pendingCall.back=true;const id=pendingCall.id;let el=document.querySelector(`.card[data-id="${id}"]`);
+    if(el){el.outerHTML=card(byId[id]);el=document.querySelector(`.card[data-id="${id}"]`);el.scrollIntoView({block:"start",behavior:"smooth"})}
+  }
+}
+// Notes save as you type (a moment after you stop), not only when you tap away.
+const noteTimers={};
+document.addEventListener("input",e=>{if(!e.target.matches(".card [data-note]"))return;const c=e.target.closest(".card"),id=c.dataset.id;
+  clearTimeout(noteTimers[id]);noteTimers[id]=setTimeout(async()=>{const ok=await save(id,{note:e.target.value.slice(0,2000)});const sv=c.querySelector("[data-saved]");if(sv)sv.textContent=ok?"Note saved":"Couldn't save. Check your signal."},1200)});
+document.addEventListener("change",async e=>{if(!e.target.matches(".card [data-note]"))return;const c=e.target.closest(".card");clearTimeout(noteTimers[c.dataset.id]);
+  if(e.target.value.slice(0,2000)===(leads[c.dataset.id]?.note||""))return;
+  const ok=await save(c.dataset.id,{note:e.target.value.slice(0,2000)});c.querySelector("[data-saved]").textContent=ok?"Note saved":"Couldn't save. Check your signal."});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sheetOpen)finish()});
 $("show").addEventListener("change",e=>{ui.show=e.target.value;ui.n=20;keep.clear();renderCall()});
 $("sort").addEventListener("change",e=>{ui.sort=e.target.value;ui.n=20;renderCall()});
@@ -459,7 +539,11 @@ function start(saved){
     .catch(()=>{$("list").innerHTML=`<div class="card">The list didn't load. Refresh to try again.</div>`});
   tally();
   loadLeads();
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")loadLeads()});
+  document.addEventListener("visibilitychange",async()=>{
+    if(document.visibilityState==="hidden"){wentAway=true;return}
+    if(!wentAway)return;wentAway=false;
+    await loadLeads();backInApp();
+  });
   setInterval(()=>{if(document.visibilityState==="visible")loadLeads()},10*60*1000);
 }
 start({});
