@@ -165,6 +165,10 @@ nav.tabbar svg{width:22px;height:22px}
 .mrow a,.mrow button{display:flex;align-items:center;justify-content:center;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--zone);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
 .done:disabled{opacity:.45}
 .done.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);height:46px;font-size:15px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px;background:var(--zone);padding:4px;border-radius:12px}
+.modes button{height:42px;border:0;border-radius:9px;background:transparent;font-weight:600;font-size:15px;color:var(--mute)}
+.modes button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.linkish{background:none;border:0;padding:6px 4px;color:var(--blueink);font-weight:700;min-height:40px}
 .step{font-weight:700;margin:14px 0 6px}
 .open3{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .open3 a{display:flex;align-items:center;justify-content:center;height:50px;border-radius:12px;border:1px solid var(--line);background:var(--zone);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;text-align:center}
@@ -283,25 +287,64 @@ function closeSheet(){if(!sheetOpen)return;sheetOpen=false;$("sheet").classList.
   if(had&&D&&ui.view==="call"){const el=document.querySelector(`.card[data-id="${had}"]`);if(el)el.outerHTML=card(byId[had]);}
   const back=had&&document.querySelector(`.card[data-id="${had}"] [data-sheet]`);(back||lastFocus)?.focus?.({preventScroll:true})}
 function scriptSheet(){sheetId=null;openSheet(`<h2 id="sTitle">What to say</h2><div class="script">
-  <p><b>Open:</b> "Hi, this is ____ with South Texas Construction By Design, out of San Antonio. Who handles building repairs and renovations there, the administrator or the maintenance director?"</p>
-  <p><b>Pitch:</b> "We do renovation and life-safety repair work in nursing homes while residents stay in place: fire and smoke doors, fire-rated walls, resident rooms, bathrooms, ceilings and flooring. Your last fire inspection had a few building items. We can help close those out fast."</p>
-  <p><b>Close:</b> "Can I come by this week and take a look? It's free, and I'll leave you a written price."</p>
+  <p><b>When they pick up:</b> "Hey, this is ____ with South Texas Construction. Who takes care of building repairs over there? Is that the administrator or your maintenance director?"</p>
+  <p><b>When you get the right person:</b> "We're a contractor out of San Antonio and we do a lot of work in nursing homes. Doors, walls, rooms, bathrooms, the stuff that comes up on fire inspections. I saw your last one had a few building items. Do you already have somebody lined up for that?"</p>
+  <p><b>If they do:</b> "No problem. Mind if I send you our info for next time? What's the best email for you?"</p>
+  <p><b>If they don't:</b> "I can come by this week, take a look and get you a price. It's free. What day works for you?"</p>
+  <p><b>Before you hang up:</b> get their name and email, then tap <b>Email them our info</b> and pick <b>After the call</b>.</p>
   <p><b>Callback number:</b> (210) 367-6648</p></div><button class="done" id="doneBtn">Got it</button>
   <form method="post" action="/api/logout"><button class="done ghost" type="submit">Sign out of this phone</button></form>`,"#doneBtn")}
 
 const SITE="https://southtexasconstructionbydesign.com",PHONE="(210) 367-6648";
-let mailId=null,bodyEdited=false;
+let mailId=null,bodyEdited=false,subjEdited=false,mailMode="before";
 const validEmail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
-function draft(h,contact,me){
-  const first=(contact||"").trim().split(/\s+/)[0]||"there",name=(me||"").trim()||"____";
-  const items=h.oi?`I noticed ${h.n}'s latest fire inspection listed some building items (${h.oi}). That's right in our wheelhouse, and we can help get those closed out quickly.\n\n`
-    :h.ri?`I noticed ${h.n}'s latest fire inspection noted a few building items (${h.ri}). That's right in our wheelhouse if you need a hand.\n\n`:"";
-  return `Hi ${first},\n\nMy name is ${name}, with South Texas Construction By Design, a general contractor based in San Antonio. We do renovation and life-safety repair work for nursing homes and assisted living, and we work around your residents so they can stay in place.\n\n${items}What we do:\n- Fire and smoke doors, fire-rated walls and smoke barriers\n- Resident room and bathroom remodels\n- Flooring, ceilings, paint and finish work\n- Roofing\n- Project management from start to finish\n\nI'll follow up with a quick call, or you can reach me anytime at ${PHONE}. You can see our work at ${SITE}.\n\nThank you,\n${name}\nSouth Texas Construction By Design\n${PHONE}\n${SITE}`;
+function draft(h,contact,me,mode){
+  const first=(contact||"").trim().split(/\s+/)[0],hi=first?`Hi ${first},`:"Hi,",name=(me||"").trim()||"____";
+  const PLAIN={"door hold-opens":"door closers","electrical/gas install":"electrical work","smoke barrier walls":"smoke walls","smoke barrier doors":"smoke doors","fire-rated walls":"fire-rated walls","sprinkler installation":"sprinklers","sprinkler supervision":"sprinklers","fire alarm coverage":"fire alarm","fire alarm signaling":"fire alarm","fire alarm initiation":"fire alarm","smoke detection":"smoke detectors","exit door locks":"door locks","room door locks":"door locks","exit lighting":"exit lights","emergency lighting":"emergency lights","bedside receptacles":"outlets","grounded receptacles":"outlets","receptacle marking":"outlets","vented heating":"heating","corridor windows":"corridor windows","shaft enclosures":"fire-rated shafts","interior wall fire rating":"wall finishes","areas open to corridors":"corridor walls","corridor walls":"corridor walls","smoke compartments":"smoke walls","smoke door openings":"smoke doors","fire-resistive separations":"fire walls","2-hour firewall":"fire walls","kitchen hood protection":"kitchen hood","oxygen room fire barriers":"oxygen room walls","medical gas storage rooms":"oxygen storage room","exit access":"exits","horizontal exits":"exits","exit spacing":"exits","dead-end corridors":"corridors","corridor width/obstruction":"corridors","ramps/exits/areas of refuge":"exits and ramps","exit stairs":"exit stairs","elevator fire control":"elevator","generator":"generator","generator alarm panel":"generator","life-support power":"backup power","alarm backup power":"backup power","HVAC":"HVAC","exit signs":"exit signs","corridor doors":"corridor doors","fire door inspection":"fire doors","wall materials":"walls"};
+  const raw=(h.oi||h.ri||"").replace(/\s*\([^)]*\)/g,"").split(/,\s*/).map(x=>PLAIN[x.trim()]).filter(Boolean);
+  const items=[...new Set(raw)].slice(0,3),list=items.length>1?items.slice(0,-1).join(", ")+" and "+items.at(-1):items[0]||"";
+  const isNew=h.w.some(w=>w.startsWith("New owner")),open=!!h.oi;
+  let why;
+  if(list&&open)why=`I saw your last fire inspection wrote up a few building items, like the ${list}. That's the kind of work we do every week, and we work around the residents so nobody has to move.`;
+  else if(list)why=`I saw your last fire inspection had a few building items on it, like the ${list}. If any of that is still open, we can take care of it, and we work around the residents so nobody has to move.`;
+  else if(isNew)why=`I saw the building changed hands recently. New owners usually have a list of things they want fixed up, and that's what we do: rooms, bathrooms, flooring, ceilings, doors and the fire and safety items inspectors look at.`;
+  else why=`We do remodels and repairs in buildings that stay open: resident rooms, bathrooms, flooring, ceilings, doors and the fire and safety items inspectors look at.`;
+  if(mode==="after")return `${hi}
+
+Thanks for taking a minute to talk with me today. Like I mentioned, we're South Texas Construction By Design, a general contractor out of San Antonio, and a lot of our work is in nursing homes and assisted living.
+
+${why}
+
+You can see some of our work here: ${SITE}
+
+When's a good day for me to come by and take a look? The walkthrough and the estimate are free.
+
+Thanks again,
+${name}
+South Texas Construction By Design
+${PHONE}`;
+  return `${hi}
+
+My name is ${name}. I'm with South Texas Construction By Design, a general contractor out of San Antonio. A lot of our work is in nursing homes and assisted living.
+
+${why}
+
+If you already have someone on it, no worries. If not, I'd be glad to come take a look and get you a price. No charge for that.
+
+You can see some of our work here: ${SITE}
+Best number to reach me is ${PHONE}. I'll also give you a call in the next day or two.
+
+Thanks,
+${name}
+South Texas Construction By Design`;
 }
+const subjFor=(h,mode)=>mode==="after"?"Good talking with you today":`${h.n}: repair work`;
 function mailVals(){return{to:$("mTo").value.trim(),contact:$("mName").value.trim(),me:$("mMe").value.trim(),subj:$("mSubj").value,body:$("mBody").value}}
 function refreshMail(){
   if(!$("mTo"))return;const v=mailVals(),h=byId[mailId];
-  if(!bodyEdited)$("mBody").value=draft(h,v.contact,v.me);
+  if(!bodyEdited)$("mBody").value=draft(h,v.contact,v.me,mailMode);
+  if(!subjEdited)$("mSubj").value=subjFor(h,mailMode);
+  document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===mailMode));
   const b=$("mBody").value,e=encodeURIComponent;
   $("gmailA").href=`https://mail.google.com/mail/?view=cm&fs=1&to=${e(v.to)}&su=${e(v.subj)}&body=${e(b)}`;
   $("yahooA").href=`https://compose.mail.yahoo.com/?to=${e(v.to)}&subject=${e(v.subj)}&body=${e(b)}`;
@@ -309,12 +352,13 @@ function refreshMail(){
   $("mHint").textContent=v.to&&!validEmail(v.to)?"Check the email address.":"";
 }
 function emailSheet(id){
-  const h=byId[id],L=leads[id]||{};mailId=id;sheetId=id;bodyEdited=false;
+  const h=byId[id],L=leads[id]||{};mailId=id;sheetId=id;bodyEdited=false;subjEdited=false;mailMode=L.status&&L.status!=="todo"?"after":"before";
   openSheet(`<h2 id="sTitle">Email ${esc(h.n)}</h2>
   <label for="mTo">Their email</label><input class="f" id="mTo" type="email" inputmode="email" autocomplete="off" placeholder="Ask on the call: what's the best email?" value="${esc(L.email||"")}">
   <div class="two"><div><label for="mName">Their name</label><input class="f" id="mName" autocomplete="off" placeholder="Optional" value="${esc(L.contact||"")}"></div>
   <div><label for="mMe">Your name</label><input class="f" id="mMe" autocomplete="name" placeholder="For the signature" value="${esc(ls.get("stxc.me")||"")}"></div></div>
-  <label for="mSubj">Subject</label><input class="f" id="mSubj" value="${esc("Renovation and life-safety repairs for "+h.n)}">
+  <label for="mSubj">Subject</label><input class="f" id="mSubj" value="">
+  <div class="modes" role="group" aria-label="When are you sending this"><button data-mode="before">Before the call</button><button data-mode="after">After the call</button></div>
   <label for="mBody">Message (edit anything)</label><textarea class="body" id="mBody"></textarea>
   <div class="hint" id="mHint"></div>
   <p class="step">Send it from your own email</p>
@@ -325,6 +369,8 @@ function emailSheet(id){
   <div class="saved" id="savedMsg">${L.emailedAt?"Last emailed "+esc(new Date(L.emailedAt).toLocaleDateString()):""}</div>`,"#mTo");
   refreshMail();
 }
+function askReset(){return new Promise(res=>{const m=$("savedMsg");m.innerHTML='You changed the message. Switch and start over? <button id="rsYes" class="linkish">Yes</button> <button id="rsNo" class="linkish">Keep mine</button>';
+  $("rsYes").onclick=()=>{m.textContent="";res(true)};$("rsNo").onclick=()=>{m.textContent="";res(false)}})}
 async function copyPart(which){
   const v=mailVals(),txt=which==="to"?v.to:which==="subj"?v.subj:$("mBody").value,label={to:"Address",subj:"Subject",body:"Message"}[which];
   if(!txt){$("savedMsg").textContent="Nothing to copy yet.";return}
@@ -334,7 +380,7 @@ async function copyPart(which){
 async function markSent(){const v=mailVals();await save(mailId,{emailedAt:Date.now(),...(validEmail(v.to)?{email:v.to}:{}),contact:v.contact});$("savedMsg").textContent="Marked as emailed.";$("markSent").textContent="Marked as emailed"}
 document.addEventListener("input",e=>{
   if(!mailId||!$("mTo"))return;const id=e.target.id;
-  if(id==="mBody")bodyEdited=true;if(id==="mMe")ls.set("stxc.me",e.target.value.trim());
+  if(id==="mBody")bodyEdited=true;if(id==="mSubj")subjEdited=true;if(id==="mMe")ls.set("stxc.me",e.target.value.trim());
   if(["mTo","mName","mMe","mSubj","mBody"].includes(id))refreshMail();
 });
 async function saveContact(){
@@ -377,6 +423,7 @@ document.addEventListener("click",async e=>{
   if(t.dataset.more!==undefined){const id=t.closest(".card").dataset.id;if(ui.allMin)ui.more[id]=!ui.more[id];else ui.min[id]=!ui.min[id];t.closest(".card").outerHTML=card(byId[id]);return}
   if(t.id==="minAll"){ui.allMin=!ui.allMin;ui.more={};ui.min={};ls.set("stxc.allMin",ui.allMin?"1":"0");renderCall();return}
   if(t.dataset.email!==undefined){emailSheet(t.closest(".card").dataset.id);return}
+  if(t.dataset.mode){if(bodyEdited&&!await askReset())return;mailMode=t.dataset.mode;bodyEdited=false;subjEdited=false;refreshMail();return}
   if(t.dataset.copy){copyPart(t.dataset.copy);return}
   if(t.id==="markSent"){markSent();return}
   if(t.dataset.st){const c=t.closest(".card"),id=c.dataset.id;c.querySelectorAll("[data-st]").forEach(b=>b.setAttribute("aria-pressed",b===t));
