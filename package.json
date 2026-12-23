@@ -1,0 +1,13 @@
+{
+  "name": "stxc-calls",
+  "private": true,
+  "type": "module",
+  "description": "South Texas Construction By Design call list: Texas nursing homes ranked by repair need, with shared call tracking.",
+  "scripts": {
+    "test": "node --test --experimental-test-module-mocks tests/calls.test.js"
+  },
+  "dependencies": {
+    "@vercel/blob": "^3.0.1"
+  },
+  "engines": { "node": ">=20" }
+}
