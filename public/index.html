@@ -202,6 +202,9 @@ nav.tabbar svg{width:22px;height:22px}
 .modes button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .linkish{background:none;border:0;padding:6px 4px;color:var(--blueink);font-weight:700;min-height:40px}
 .step{font-weight:700;margin:14px 0 6px}
+.gmailgo{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:56px;border:0;border-radius:12px;background:var(--blue);color:#fff;font-size:18px;font-weight:700;cursor:pointer;margin-bottom:6px}
+.gmailgo svg{width:20px;height:20px}
+.emline{margin-top:10px;font-size:14px;line-height:1.5;word-break:break-word}.emline span{color:var(--mute)}
 .open3{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .open3 a{display:flex;align-items:center;justify-content:center;height:50px;border-radius:12px;border:1px solid var(--line);background:var(--zone);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;text-align:center}
 .open3 a.go{background:var(--blue);border-color:var(--blue);color:#fff}
@@ -306,6 +309,7 @@ function card(h){
   ${dueNow(h.id)?`<div class="duebadge">Follow-up due${L.next<todayStr()?" (overdue)":" today"}</div>`:""}
   <textarea data-note aria-label="Notes for ${esc(h.n)}" placeholder="Notes: who you talked to, what they need, when to call back">${esc(L.note||"")}</textarea>
   <div class="saved" data-saved>${L.emailedAt?`Emailed ${esc(new Date(L.emailedAt).toLocaleDateString())}${L.email?" · "+esc(L.email):""}`:L.email?"Email on file: "+esc(L.email):L.at?"Last update "+esc(new Date(L.at).toLocaleDateString()):""}</div>
+  ${h.em||h.adm?`<div class="emline">${h.adm?`Administrator: <b>${esc(h.adm)}</b>`:""}${h.em?`${h.adm?"<br>":""}Email: ${esc(L.email||h.em)}${(L.email||h.em)===h.em&&h.emN>2?` <span>(company office, ${h.emN} buildings)</span>`:""}`:""}</div>`:""}
   <button class="mailbtn" data-email>${I.mail}${L.emailedAt?"Email again":"Email them our info"}</button>
 </article>`}
 
@@ -468,19 +472,28 @@ function refreshMail(){
   $("mailtoA").href=`mailto:${e(v.to)}?subject=${e(v.subj)}&body=${e(b)}`;
   $("mHint").textContent=v.to&&!validEmail(v.to)?"Check the email address.":"";
 }
+const emFor=(h,L)=>(L&&L.email)||h.em||"";
+const nameFromEmail=(h,em)=>{if(!h.adm||!em||em!==h.em)return "";const loc=em.split("@")[0].toLowerCase().replace(/[^a-z]/g,""),w=h.adm.toLowerCase().split(/[\s-]+/).filter(x=>x.length>2);return w.some(x=>loc.includes(x.replace(/[^a-z]/g,"")))?h.adm:""};
+function inboxNote(h,em){if(!em)return "";const others=Object.entries(leads).filter(([k,L])=>k!==h.id&&L.emailedAt&&(L.email||byId[k]?.em)===em).sort((a,b)=>b[1].emailedAt-a[1].emailedAt);
+  let t="";if(em===h.em&&h.emN>2)t=`This is their company's office email. It's on file for ${h.emN} buildings, so one good email to it covers all of them. On the call, ask for the administrator's own email.`;
+  else if(em===h.em)t="This is the email the building gave the state.";
+  if(others.length){const [k,L]=others[0];t=`<b>Heads up:</b> you already emailed this address on ${esc(new Date(L.emailedAt).toLocaleDateString())} about ${esc(byId[k]?.n||"another building")}${others.length>1?` and ${others.length-1} more`:""}. Wait for a reply before sending again. `+t}
+  return t}
 function emailSheet(id){
   const h=byId[id],L=leads[id]||{};mailId=id;sheetId=id;bodyEdited=false;subjEdited=false;mailMode=L.status&&L.status!=="todo"?"after":"before";
   openSheet(`<h2 id="sTitle">Email ${esc(h.n)}</h2>
-  <label for="mTo">Their email</label><input class="f" id="mTo" type="email" inputmode="email" autocomplete="off" placeholder="Ask on the call: what's the best email?" value="${esc(L.email||"")}">
-  <div class="two"><div><label for="mName">Their name</label><input class="f" id="mName" autocomplete="off" placeholder="Optional" value="${esc(L.contact||"")}"></div>
+  <label for="mTo">Their email</label><input class="f" id="mTo" type="email" inputmode="email" autocomplete="off" placeholder="Ask on the call: what's the best email?" value="${esc(emFor(h,L))}"><div class="hint" id="mInbox">${inboxNote(h,emFor(h,L))}</div>
+  <div class="two"><div><label for="mName">Their name</label><input class="f" id="mName" autocomplete="off" placeholder="Optional" value="${esc(L.contact||nameFromEmail(h,emFor(h,L)))}"></div>
   <div><label for="mMe">Your name</label><input class="f" id="mMe" autocomplete="name" placeholder="For the signature" value="${esc(ls.get("stxc.me")||"")}"></div></div>
   <label for="mSubj">Subject</label><input class="f" id="mSubj" value="">
   <div class="modes" role="group" aria-label="When are you sending this"><button data-mode="before">Before the call</button><button data-mode="after">After the call</button></div>
   <label for="mBody">Message (edit anything)</label><textarea class="body" id="mBody"></textarea>
   <div class="hint" id="mHint"></div>
-  <p class="step">Send it from your own email</p>
-  <div class="open3"><a id="mailtoA" class="go" href="#" data-open="mail">Open in my email app</a><button data-open="gmail">Gmail</button><button data-open="yahoo">Yahoo Mail</button></div>
-  <p class="hint">Opens a new email with everything filled in. Check it, then tap Send. If nothing opens, copy and paste:</p>
+  <p class="step">Send it from Gmail</p>
+  <button class="gmailgo" data-open="gmail">${I.mail}Open in Gmail</button>
+  <p class="hint">Opens a new Gmail email with everything filled in. Check it, then tap Send.${h.adm?` Administrator there: ${esc(h.adm)}.`:""}</p>
+  <div class="open3"><a id="mailtoA" href="#" data-open="mail">Other email app</a><button data-open="yahoo">Yahoo Mail</button></div>
+  <p class="hint">If nothing opens, copy and paste:</p>
   <div class="copy3"><button data-copy="to">Copy address</button><button data-copy="subj">Copy subject</button><button data-copy="body">Copy message</button></div>
   <button class="done ghost" id="markSent">I sent it</button>
   <div class="saved" id="savedMsg">${L.emailedAt?"Last emailed "+esc(new Date(L.emailedAt).toLocaleDateString()):""}</div>`,"#mTo");
@@ -523,6 +536,7 @@ document.addEventListener("input",e=>{
   if(!mailId||!$("mTo"))return;const id=e.target.id;
   if(id==="mBody")bodyEdited=true;if(id==="mSubj")subjEdited=true;if(id==="mMe")ls.set("stxc.me",e.target.value.trim());
   if(["mTo","mName","mMe","mSubj","mBody"].includes(id))refreshMail();
+  if(id==="mTo"){const h=byId[mailId],v=e.target.value.trim().toLowerCase();$("mInbox").innerHTML=validEmail(v)?inboxNote(h,v):""}
 });
 async function saveContact(keepOpen){
   if(!mailId||!$("mTo"))return;const v=mailVals(),L=leads[mailId]||{},p={};
