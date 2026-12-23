@@ -76,11 +76,13 @@ header .sub{color:#d6e0ff;font-size:14px;margin-top:3px}
         <select id="show" aria-label="Show">
           <option value="todo">Not called yet</option>
           <option value="follow">Following up</option>
+          <option value="due">Follow-ups due</option>
           <option value="won">Won</option>
           <option value="all">Everyone</option>
         </select>
         <select id="sort" aria-label="Sort">
           <option value="best">Biggest jobs first</option>
+          <option value="money">Most money now first</option>
           <option value="lead">Most urgent first</option>
           <option value="near">Closest first</option>
         </select>
@@ -99,6 +101,15 @@ main{padding-bottom:calc(96px + var(--safe-b))}
 .pill{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px}
 .p3{background:var(--hotbg);color:var(--hot)}.p2{background:var(--zone);color:var(--blueink)}.p1{background:var(--zone);color:var(--mute)}
 .t3{background:light-dark(#dff7e6,#123d24);color:light-dark(#137a3a,#7fe0a2)}.t2{background:light-dark(#fff0dd,#4a3010);color:light-dark(#9a5a00,#ffc27a)}.t1{background:var(--zone);color:var(--mute)}
+.money{margin:10px 0 0;border:1px solid var(--line);border-radius:12px;padding:2px 12px;background:light-dark(#fbfcff,#0f1426)}
+.money div{display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.money div:first-child{border-top:0}.money dt{color:var(--mute);font-size:13px}.money dd{margin:0}.money dd span{color:var(--mute)}.money b{font-size:15px}
+.money .neg{color:var(--hot);font-weight:600}.money .tip2{display:block;font-size:13px;color:var(--hot);font-weight:600}
+.next{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px}
+.next label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:600}
+.next input{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px;color:var(--ink)}
+.duebadge{margin-top:8px;display:inline-block;background:var(--hotbg);color:var(--hot);font-weight:700;font-size:13px;padding:4px 10px;border-radius:999px}
+.tally div[data-go]{cursor:pointer}
 .sizewhy{font-size:13px;color:var(--mute);margin-top:4px}
 .dot::before{content:"·";margin-right:6px}
 .own{font-size:13px;color:var(--mute);margin-top:4px}
@@ -129,7 +140,7 @@ main{padding-bottom:calc(96px + var(--safe-b))}
 .emailed{margin-top:8px;font-size:13px;color:light-dark(#137a3a,#7fe0a2);overflow-wrap:anywhere}
 .lastnote{margin-top:8px;font-size:14px;color:var(--mute);border-left:3px solid var(--line);padding-left:8px}
 .showmore{width:100%;height:50px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--blueink);font-weight:700}
-.co .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.co .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
 .co .stats div{background:var(--zone);border-radius:10px;padding:8px 4px;text-align:center;font-size:12px;color:var(--mute)}
 .co .stats b{display:block;font:700 22px/1.1 "Space Grotesk",sans-serif;color:var(--blueink)}
 .keyp{margin:8px 0 0}.keyp div{padding:6px 0;border-top:1px solid var(--line);font-size:14px}.keyp dt{color:var(--mute);font-size:12px;font-weight:600}.keyp dd{margin:2px 0 0}.keyp span{color:var(--mute);font-size:12px}
@@ -227,11 +238,28 @@ const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k
 ui.allMin=ls.get("stxc.allMin")==="1";
 
 const status=id=>leads[id]?.status||"todo";
+const money=n=>n==null||isNaN(n)?"?":Math.abs(n)>=1e6?`$${(n/1e6).toFixed(n>=1e7?0:1)}M`:Math.abs(n)>=1e3?`$${Math.round(n/1e3)}K`:`$${Math.round(n)}`;
+const range=([a,b])=>a===b?money(a):`${money(a)}–${money(b)}`;
+const margin=()=>{const m=parseFloat(ls.get("stxc.margin"));return isFinite(m)&&m>0&&m<80?m:15};
+const todayStr=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const dueNow=id=>{const n=leads[id]?.next;return !!n&&n<=todayStr()&&!["won","no"].includes(status(id))};
+const jobMid=h=>(h.job[0]+h.job[1])/2;
 function matchShow(h){const s=status(h.id);if(keep.has(h.id))return true;
   if(ui.show==="todo")return s==="todo";if(ui.show==="follow")return ["called","meeting","bid"].includes(s);
-  if(ui.show==="won")return s==="won";return true}
+  if(ui.show==="won")return s==="won";if(ui.show==="due")return dueNow(h.id);return true}
 const inArea=h=>ui.area==="all"||(ui.area==="sa"?h.mi!=null&&h.mi<=75:h.reg===ui.area);
 
+function moneyBlock(h,min){
+  const m=margin()/100,F=h.fin||{},rows=[];
+  if(h.job[1]>0)rows.push(`<div><dt>Work there now</dt><dd><b>${range(h.job)}</b> <span>· your profit ${range(h.job.map(x=>x*m))}</span></dd></div>`);
+  rows.push(`<div><dt>If they go all in</dt><dd>${range(h.pot)} <span>· profit ${range(h.pot.map(x=>x*m))}</span></dd></div>`);
+  if(!min&&F.rev!=null){
+    const pm=F.rev>0&&F.ni!=null?Math.round(F.ni/F.rev*100):null;
+    rows.push(`<div><dt>Their money${F.fy?" ("+F.fy+")":""}</dt><dd>Brings in ${money(F.rev)}/yr · ${F.ni==null?"profit unknown":F.ni>=0?`profit ${money(F.ni)}${pm!=null?` (${pm}%)`:""}`:`<span class="neg">loses ${money(-F.ni)}</span>`}${F.capex>0?` · put about ${money(F.capex)} into the building last year`:""}</dd></div>`);
+    if(F.ni!=null&&F.ni<0)rows.push(`<div class="tip2">Losing money on paper. Ask for a deposit and progress payments.</div>`);
+  }
+  return `<dl class="money">${rows.join("")}</dl>`;
+}
 function whoList(h){
   const rows=[];if(h.lic)rows.push(["License holder",h.lic]);for(const r of h.who||[])rows.push(r);
   return rows.length?`<details class="who"><summary>Owners and operators</summary><dl>${rows.map(([r,n])=>`<div><dt>${esc(r)}</dt><dd>${esc(n)}</dd></div>`).join("")}</dl><p class="whonote">From Medicare ownership records. The operator usually decides on repair work.</p></details>`:"";
@@ -245,6 +273,7 @@ function card(h){
   ${pendingCall?.id===h.id&&pendingCall.back?callBanner(h):""}
   <div class="tags"><span class="pill t${h.t}">${TL[h.t]}</span><span class="pill n${h.nd}">${NL[h.nd]}</span><span>${esc(h.city)}</span><span class="dot">${h.mi??"?"} mi</span><span class="dot">${h.beds} beds</span></div>
   <div class="sizewhy">Job size: ${esc((h.tw||[]).join(" · "))}</div>
+  ${moneyBlock(h,min)}
   ${h.own?`<div class="own">Run by ${esc(h.own)}</div>`:""}
   <ul class="why">${shown.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
   ${why.length>2?`<button class="morew" data-more aria-expanded="${!min}">${min?`Show all details (+${why.length-2})`:"Minimize"}</button>`:""}
@@ -252,6 +281,8 @@ function card(h){
   <a class="call" data-call href="tel:${digits(h.ph)}">${I.phone}Call ${esc(h.ph)}</a>
   <div class="acts2"><a href="${map}" target="_blank" rel="noopener">${I.map}Map</a><a href="https://www.medicare.gov/care-compare/details/nursing-home/${esc(h.id)}" target="_blank" rel="noopener">${I.doc}Inspection report</a></div>
   <div class="st" role="group" aria-label="Status for ${esc(h.n)}">${ST.map(([k,l])=>`<button data-st="${k}" aria-pressed="${s===k}">${l}</button>`).join("")}</div>
+  <div class="next"><label>Next step<input type="date" data-next value="${esc(L.next||"")}"></label>${["bid","won"].includes(s)?`<label>${s==="won"?"Won for":"Bid amount"}<input type="number" inputmode="numeric" min="0" step="1000" data-bid placeholder="$" value="${L.bid??""}"></label>`:""}</div>
+  ${dueNow(h.id)?`<div class="duebadge">Follow-up due${L.next<todayStr()?" (overdue)":" today"}</div>`:""}
   <textarea data-note aria-label="Notes for ${esc(h.n)}" placeholder="Notes: who you talked to, what they need, when to call back">${esc(L.note||"")}</textarea>
   <div class="saved" data-saved>${L.emailedAt?`Emailed ${esc(new Date(L.emailedAt).toLocaleDateString())}${L.email?" · "+esc(L.email):""}`:L.email?"Email on file: "+esc(L.email):L.at?"Last update "+esc(new Date(L.at).toLocaleDateString()):""}</div>
   <button class="mailbtn" data-email>${I.mail}${L.emailedAt?"Email again":"Email them our info"}</button>
@@ -268,7 +299,7 @@ function header(){
 function renderCall(){
   const q=ui.q.trim().toLowerCase();
   const rows=(q?D.homes.filter(h=>(h.n+" "+h.city).toLowerCase().includes(q)):D.homes.filter(h=>(ui.need==="now"?h.nd===2:h.nd>=1)&&inArea(h)&&matchShow(h)&&(ui.size==="all"||h.t===+ui.size)))
-    .sort(ui.sort==="near"?(a,b)=>(a.mi??999)-(b.mi??999):ui.sort==="lead"?(a,b)=>b.s-a.s:(a,b)=>(b.t-a.t)||(b.nd-a.nd)||(b.s-a.s));
+    .sort(ui.sort==="near"?(a,b)=>(a.mi??999)-(b.mi??999):ui.sort==="lead"?(a,b)=>b.s-a.s:ui.sort==="money"?(a,b)=>jobMid(b)-jobMid(a)||b.pot[1]-a.pot[1]:(a,b)=>(b.t-a.t)||(b.nd-a.nd)||(jobMid(b)-jobMid(a))||(b.s-a.s));
   $("count").textContent=q?`${rows.length} found`:`${rows.length} nursing homes`;
   $("list").innerHTML=rows.slice(0,ui.n).map(card).join("")||`<div class="card">Nobody left here. Try another area, or switch "Not called yet" to "Everyone".</div>`;
   $("minAll").hidden=!!q||!rows.length;$("minAll").textContent=ui.allMin?"Expand all":"Minimize all";
@@ -276,7 +307,7 @@ function renderCall(){
   header();
 }
 function renderCo(){
-  const q=ui.q.trim().toLowerCase(),bigs=g=>g.ids.filter(i=>byId[i]?.nd===2).length*10+g.ids.filter(i=>byId[i]?.t===3).length,gs=D.groups.filter(g=>!q||g.name.toLowerCase().includes(q)).sort((a,b)=>bigs(b)-bigs(a)||b.tx-a.tx);
+  const q=ui.q.trim().toLowerCase(),bigs=g=>g.ids.reduce((a,i)=>a+(byId[i]?.nd===2?jobMid(byId[i]):0),0),gs=D.groups.filter(g=>!q||g.name.toLowerCase().includes(q)).sort((a,b)=>bigs(b)-bigs(a)||b.tx-a.tx);
   $("count").textContent=`${gs.length} companies`;
   $("list").innerHTML=gs.map(g=>{
     const hs=g.ids.map(i=>byId[i]).filter(Boolean).sort((a,b)=>(a.mi??999)-(b.mi??999)),tel=digits(g.ph),open=ui.open[g.name];
@@ -284,16 +315,19 @@ function renderCo(){
     <h3>${esc(g.name)}</h3>
     ${g.hq?`<div class="hq">Main office: ${esc(g.hq)}</div>`:""}
     ${(g.people||[]).length||(g.orgs||[]).length?`<dl class="keyp">${g.people.length?`<div><dt>Owners and leaders</dt><dd>${g.people.map(([n,k])=>`${esc(n)} <span>(${k} bldg${k>1?"s":""})</span>`).join(", ")}</dd></div>`:""}${g.orgs.length?`<div><dt>Companies behind it</dt><dd>${g.orgs.map(([n,k])=>`${esc(n)} <span>(${k})</span>`).join(", ")}</dd></div>`:""}</dl>`:""}
-    <div class="stats"><div><b>${g.tx}</b>Texas buildings</div><div><b>${hs.filter(h=>h.t===3).length}</b>big jobs</div><div><b>${hs.filter(h=>h.nd===2).length}</b>need work now</div></div>
+    <div class="stats"><div><b>${g.tx}</b>Texas buildings</div><div><b>${hs.filter(h=>h.t===3).length}</b>big jobs</div><div><b>${hs.filter(h=>h.nd===2).length}</b>need work now</div><div><b>${money(hs.filter(h=>h.nd===2).reduce((a,h)=>a+jobMid(h),0))}</b>work there now</div></div>
     ${tel?`<a class="call" href="tel:${tel}">${I.phone}Call main office ${esc(g.ph)}</a>`:`<div class="tip">No main office number on file. Call their closest building and ask who handles construction for the company.</div>`}
     <div class="acts" style="grid-template-columns:${g.web?"1fr 1fr":"1fr"}">${g.web?`<a href="https://${esc(g.web)}" target="_blank" rel="noopener">Website</a>`:""}<button data-toggle aria-expanded="${!!open}">${open?"Hide buildings":`See ${hs.length} buildings`}</button></div>
-    ${open?`<ul class="blist">${hs.map(h=>`<li><div class="t"><b>${esc(h.n)}</b>${esc(h.city)} · ${h.mi??"?"} mi · ${esc(STL[status(h.id)])}</div><a href="tel:${digits(h.ph)}">Call</a></li>`).join("")}</ul>`:""}
+    ${open?`<ul class="blist">${hs.map(h=>`<li><div class="t"><b>${esc(h.n)}</b>${esc(h.city)} · ${h.mi??"?"} mi · ${h.nd===2?"needs work now · "+range(h.job)+" · ":""}${esc(STL[status(h.id)])}</div><a href="tel:${digits(h.ph)}">Call</a></li>`).join("")}</ul>`:""}
     </article>`}).join("");
   $("minAll").hidden=true;$("more").innerHTML="";header();
 }
 function tally(){
-  const c={called:0,meeting:0,bid:0,won:0};for(const k in leads){const s=leads[k].status;if(s in c)c[s]++}
-  $("tally").innerHTML=[["called","Called"],["meeting","Meetings"],["bid","Bids out"],["won","Won"]].map(([k,l])=>`<div><b>${c[k]}</b>${l}</div>`).join("");
+  let due=0,meet=0,bidN=0,bid$=0,won$=0,wonN=0;
+  for(const k in leads){const L=leads[k],s=L.status;if(dueNow(k))due++;if(s==="meeting")meet++;
+    const est=byId[k]?jobMid(byId[k]):0,amt=+L.bid>0?+L.bid:est;
+    if(s==="bid"){bidN++;bid$+=amt}if(s==="won"){wonN++;won$+=amt}}
+  $("tally").innerHTML=`<div data-go="due" role="button" tabindex="0"><b>${due}</b>Due today</div><div data-go="follow" role="button" tabindex="0"><b>${meet}</b>Meetings</div><div data-go="follow" role="button" tabindex="0"><b>${bidN?money(bid$):0}</b>${bidN} bid${bidN===1?"":"s"} out</div><div data-go="won" role="button" tabindex="0"><b>${wonN?money(won$):0}</b>Won</div>`;
 }
 function render(){
   $("tCall").removeAttribute("aria-current");$("tCo").removeAttribute("aria-current");
@@ -320,7 +354,16 @@ function scriptSheet(){sheetId=null;openSheet(`<h2 id="sTitle">What to say</h2><
   <p><b>If they do:</b> "No problem. Mind if I send you our info for next time? What's the best email for you?"</p>
   <p><b>If they don't:</b> "I can come by this week, take a look and get you a price. It's free. What day works for you?"</p>
   <p><b>Before you hang up:</b> get their name and email, then tap <b>Email them our info</b> and pick <b>After the call</b>.</p>
-  <p><b>Callback number:</b> (210) 367-6648</p></div><button class="done" id="doneBtn">Got it</button>
+  <p><b>Callback number:</b> (210) 367-6648</p>
+  <h2 style="margin-top:18px">Landing the big ones</h2>
+  <p><b>Ask who owns the building.</b> A lot of operators lease. Big work like roofs, HVAC and full remodels is often the landlord's call and the landlord's money.</p>
+  <p><b>Ask what's on their list for next year.</b> Most places plan big projects in the fall budget. Get on the list early.</p>
+  <p><b>Lead with the open inspection items.</b> They have to fix those. Do that job right and on time, then pitch the rooms.</p>
+  <p><b>If a place is losing money on paper,</b> ask for a deposit and progress payments before you start.</p>
+  <p><b>Set a next-step date on every card.</b> The "Due today" box at the top keeps follow-ups from slipping.</p>
+  <label for="marginIn" style="display:block;font-weight:700;margin:14px 0 6px">Your profit margin for the estimates</label>
+  <div style="display:flex;align-items:center;gap:8px"><input id="marginIn" class="f" type="number" inputmode="decimal" min="1" max="60" step="1" value="${margin()}" style="width:110px"><span>%</span></div>
+  <p class="hint">Profit on each card is the estimated job times this. Change it to match what your uncle actually clears.</p></div><button class="done" id="doneBtn">Got it</button>
   <form method="post" action="/api/logout"><button class="done ghost" type="submit">Sign out of this phone</button></form>`,"#doneBtn")}
 
 const SITE="https://southtexasconstructionbydesign.com",PHONE="(210) 367-6648";
@@ -464,9 +507,10 @@ async function loadLeads(){
 }
 async function saveNote(){const box=$("noteBox");if(!box||!sheetId)return;const v=box.value.slice(0,2000);
   if(v===(leads[sheetId]?.note||""))return;const ok=await save(sheetId,{note:v});$("savedMsg").textContent=ok?"Note saved":"Not saved in this view"}
-async function finish(){await saveNote();await saveContact();closeSheet()}
+async function finish(){if($("marginIn")){setTimeout(()=>{if(D&&ui.view==="call")renderCall();else if(D)renderCo()},0)}await saveNote();await saveContact();closeSheet()}
 
 document.addEventListener("click",async e=>{
+  const g=e.target.closest(".tally [data-go]");if(g){ui.view="call";ui.show=g.dataset.go;ui.need="more";ui.area="all";ui.size="all";ui.q="";ui.n=20;keep.clear();render();$("callCtl").scrollIntoView({behavior:"smooth"});return}
   const t=e.target.closest("button");if(!t)return;
   if(t.id==="tCall"||t.id==="tCo"){const v=t.id==="tCall"?"call":"co";if(v!==ui.view){ui.view=v;ui.q="";ui.n=20;location.hash=v==="call"?"calls":"companies";render();scrollTo({top:0})}return}
   if(t.id==="tScript"){scriptSheet();return}
@@ -485,8 +529,10 @@ document.addEventListener("click",async e=>{
   if(t.id==="sentYes"){markSent();return}
   if(t.id==="sentNo"){pendingMail=null;$("savedMsg").textContent="No problem. It's still here when you're ready.";return}
   if(t.dataset.after){await afterCall(t.closest(".card").dataset.id,t.dataset.after);return}
-  if(t.dataset.st){const c=t.closest(".card"),id=c.dataset.id;c.querySelectorAll("[data-st]").forEach(b=>b.setAttribute("aria-pressed",b===t));
-    if(pendingCall?.id===id)pendingCall=null;const ok=await save(id,{status:t.dataset.st});c.querySelector("[data-saved]").textContent=ok?"Saved":"Couldn't save. Check your signal.";tally();return}
+  if(t.dataset.st){const id=t.closest(".card").dataset.id;if(pendingCall?.id===id)pendingCall=null;
+    t.closest(".st").querySelectorAll("[data-st]").forEach(b=>b.setAttribute("aria-pressed",b===t));
+    const ok=await save(id,{status:t.dataset.st});const el=document.querySelector(`.card[data-id="${id}"]`);if(el)el.outerHTML=card(byId[id]);
+    const sv=document.querySelector(`.card[data-id="${id}"] [data-saved]`);if(sv)sv.textContent=ok?"Saved":"Couldn't save. Check your signal.";tally();return}
   if(t.dataset.toggle!==undefined){const n=t.closest("[data-co]").dataset.co;ui.open[n]=!ui.open[n];renderCo();return}
   if(t.dataset.pick){$("sheet").querySelectorAll("[data-pick]").forEach(b=>b.setAttribute("aria-pressed",b===t));
     const ok=await save(sheetId,{status:t.dataset.pick});$("savedMsg").textContent=ok?"Saved":"Not saved in this view";tally()}
@@ -518,6 +564,13 @@ function backInApp(){
     if(el){el.outerHTML=card(byId[id]);el=document.querySelector(`.card[data-id="${id}"]`);el.scrollIntoView({block:"start",behavior:"smooth"})}
   }
 }
+document.addEventListener("change",async e=>{
+  const el=e.target;if(!el.matches(".card [data-next],.card [data-bid]"))return;const c=el.closest(".card"),id=c.dataset.id;
+  const patch=el.matches("[data-next]")?{next:el.value||""}:{bid:el.value===""?null:Math.max(0,Math.round(+el.value))};
+  const ok=await save(id,patch);const sv=c.querySelector("[data-saved]");if(sv)sv.textContent=ok?"Saved":"Couldn't save. Check your signal.";tally();
+  if(el.matches("[data-next]")&&ok){const fresh=document.querySelector(`.card[data-id="${id}"]`);if(fresh)fresh.outerHTML=card(byId[id])}
+});
+document.addEventListener("input",e=>{if(e.target.id!=="marginIn")return;const v=parseFloat(e.target.value);if(isFinite(v)&&v>0&&v<80){ls.set("stxc.margin",String(v))}});
 // Notes save as you type (a moment after you stop), not only when you tap away.
 const noteTimers={};
 document.addEventListener("input",e=>{if(!e.target.matches(".card [data-note]"))return;const c=e.target.closest(".card"),id=c.dataset.id;
@@ -535,7 +588,7 @@ function start(saved){
   Object.assign(ui,saved||{});if(location.hash==="#companies")ui.view="co";
   $("list").innerHTML=`<div class="card">Loading the list…</div>`;
   fetch("data.json").then(r=>r.json()).then(d=>{D=d;for(const h of d.homes)byId[h.id]=h;
-    $("src").textContent=`Medicare inspection data as of ${d.asOf}. "Open items" are fire-inspection problems Medicare still shows as not cleared.`;render()})
+    $("src").textContent=`Medicare inspection data as of ${d.asOf}. "Open items" are fire-inspection problems Medicare still shows as not cleared. Dollar figures are rough planning estimates, not bids: open items are priced by type and building size, room work at $500–$2,500 per bed, and a full remodel at $12K–$17K per bed, the range of recent Texas nursing home remodels registered with the state. "Their money" comes from each building's latest Medicare cost report.`;render()})
     .catch(()=>{$("list").innerHTML=`<div class="card">The list didn't load. Refresh to try again.</div>`});
   tally();
   loadLeads();

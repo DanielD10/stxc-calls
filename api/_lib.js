@@ -63,6 +63,19 @@ export function cleanLead(input, prev = {}) {
     if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return null;
     out.email = e;
   }
+  if ("next" in input) {
+    const v = String(input.next ?? "");
+    if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+    out.next = v;
+  }
+  if ("bid" in input) {
+    if (input.bid === null || input.bid === "") out.bid = null;
+    else {
+      const b = Number(input.bid);
+      if (!Number.isFinite(b) || b < 0 || b > 1e9) return null;
+      out.bid = Math.round(b);
+    }
+  }
   if ("emailedAt" in input) {
     const t = Number(input.emailedAt);
     if (!Number.isFinite(t) || t < 0) return null;

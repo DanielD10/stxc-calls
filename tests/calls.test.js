@@ -119,3 +119,13 @@ test("leads API: drops fields it doesn't know and trims long notes", async () =>
   assert.equal(all.leads["675823"].note.length, 2000);
   assert.equal("admin" in all.leads["675823"], false);
 });
+
+test("leads API: saves a follow-up date and a bid amount, rejects bad ones", async () => {
+  assert.equal((await putLead({ id: "675823", next: "2027-01-08", bid: 485000 })).status, 200);
+  const all = await (await leads.GET(new Request(SITE + "/api/leads", { headers: authed }))).json();
+  assert.equal(all.leads["675823"].next, "2027-01-08");
+  assert.equal(all.leads["675823"].bid, 485000);
+  assert.equal((await putLead({ id: "675823", next: "next week" })).status, 400);
+  assert.equal((await putLead({ id: "675823", bid: -5 })).status, 400);
+  assert.equal((await putLead({ id: "675823", bid: null })).status, 200);
+});
