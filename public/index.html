@@ -159,6 +159,10 @@ main{padding-bottom:calc(96px + var(--safe-b))}
 .blist{margin:8px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
 .blist li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .blist .t{flex:1;font-size:13px;color:var(--mute)}.blist .t b{display:block;font-size:15px;color:var(--ink)}
+.blist button.t{text-align:left;background:none;border:0;padding:0;font:inherit;cursor:pointer;color:var(--mute)}.blist button.t b{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.blist .bm{flex:none;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--blue);background:transparent;color:var(--blueink);font-weight:700;font-size:14px;cursor:pointer}
+.pacts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.pacts .call{margin:0}
+.pmail{height:56px;border-radius:12px;border:2px solid var(--blue);background:transparent;color:var(--blueink);font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}.pmail svg{width:20px;height:20px}
 .blist a{flex:none;height:40px;padding:0 14px;display:flex;align-items:center;border-radius:10px;background:var(--blue);color:#fff;text-decoration:none;font-weight:600;font-size:14px}
 small.src{display:block;color:var(--mute);font-size:12px;margin:16px 2px}
 </style>
@@ -350,11 +354,63 @@ function renderCo(){
     <div class="stats"><div><b>${g.tx}</b>Texas buildings</div><div><b>${hs.filter(h=>h.due).length}</b>due for a remodel</div><div><b>${money(hs.filter(h=>h.due).reduce((a,h)=>a+h.pot[0],0))}+</b>in remodels due</div><div><b>${hs.filter(h=>h.nd===2).length}</b>with open repairs</div></div>
     ${tel?`<a class="call" href="tel:${tel}">${I.phone}Call main office ${esc(g.ph)}</a>`:`<div class="tip">No main office number on file. Call their closest building and ask who handles construction for the company.</div>`}
     <div class="acts" style="grid-template-columns:${g.web?"1fr 1fr":"1fr"}">${g.web?`<a href="https://${esc(g.web)}" target="_blank" rel="noopener">Website</a>`:""}<button data-toggle aria-expanded="${!!open}">${open?"Hide buildings":`See ${hs.length} buildings`}</button></div>
-    ${open?`<ul class="blist">${hs.map(h=>`<li><div class="t"><b>${esc(h.n)}</b>${esc(h.city)} · ${h.mi??"?"} mi · ${h.due?"due for a remodel · "+range(h.pot)+" · ":h.nd===2?"open repairs · ":""}${esc(STL[status(h.id)])}</div><a href="tel:${digits(h.ph)}">Call</a></li>`).join("")}</ul>`:""}
+    ${open?`<ul class="blist">${hs.map(h=>`<li><button class="t" data-goto="${h.id}"><b>${esc(h.n)}</b>${esc(h.city)} · ${h.mi??"?"} mi · ${h.due?"due for a remodel · "+range(h.pot)+" · ":h.nd===2?"open repairs · ":""}${esc(STL[status(h.id)])}${leads[h.id]?.emailedAt?" · emailed":""}</button><a href="tel:${digits(h.ph)}">Call</a><button class="bm" data-bemail="${h.id}">Email</button></li>`).join("")}</ul>`:""}
     </article>`}).join("");
   $("minAll").hidden=true;$("more").innerHTML="";header();
 }
 const view=()=>ui.view==="call"?renderCall():ui.view==="arch"?renderArch():renderCo();
+const pGet=k=>{try{return JSON.parse(ls.get("stxc.p."+k)||"{}")}catch(e){return {}}},pSet=(k,v)=>ls.set("stxc.p."+k,JSON.stringify({...pGet(k),...v}));
+let pKey=null;
+function partnerOf(k){const own=k[0]==="o",e=(own?D.bown:D.arch)[+k.slice(1)];return {own,e,idx:+k.slice(1)}}
+function pDraft(k,contact,me){const {own,e,idx}=partnerOf(k),first=(contact||"").trim().split(/\s+/)[0],hi=first?`Hi ${first},`:"Hi,",name=(me||"").trim()||"____";
+  const hs=e[3].map(i=>byId[i]).filter(Boolean).sort((a,b)=>(a.mi??999)-(b.mi??999));
+  let ref="";const h=hs[0];
+  if(h){const pr=(h.past?.p||[]).find(p=>(own?p[4]:p[3])===idx);ref=pr?`${h.n} in ${h.city} (${pr[0]})`:`${h.n} in ${h.city}`}
+  const WHAT="resident rooms and bathrooms, nurse stations, dining rooms and common areas, therapy gyms and memory care, plus the flooring, ceilings, lighting and HVAC that go with them";
+  const more=hs.length>1?` and ${hs.length-1} other Texas building${hs.length>2?"s":""}`:"";
+  const mid=own?`I saw ${e[0]} owns ${ref||"a nursing home here in Texas"}${more}. If you have remodels or capital projects planned for next year, we'd like the chance to bid on them. Who should I talk to about that?`
+    :`I saw your firm designed the work at ${ref||"a Texas nursing home"}${more?`, along with work at ${hs.length-1} other Texas building${hs.length>2?"s":""}`:""}. We'd like to be on your bid list for healthcare projects in South Texas. Is there someone I should send our qualifications to, or a GC list we can get on?`;
+  return `${hi}
+
+My name is ${name}. I'm with South Texas Construction By Design, a general contractor out of San Antonio. We do full remodels in nursing homes and assisted living: ${WHAT}. We work in phases around the residents, so nobody has to move out.
+
+${mid}
+
+You can see some of our work here: ${SITE}
+Best number to reach me is ${PHONE}.
+
+Thanks,
+${name}
+South Texas Construction By Design`}
+const pSubj=k=>partnerOf(k).own?"Remodel work at your Texas buildings":"General contractor for your healthcare projects";
+let pBodyEdited=false;
+function partnerSheet(k){const {own,e}=partnerOf(k),P=pGet(k);pKey=k;sheetId=null;mailId=null;pBodyEdited=false;
+  openSheet(`<h2 id="sTitle">Email ${esc(e[0])}</h2>
+  <label for="pTo">Their email</label><input class="f" id="pTo" type="email" inputmode="email" autocomplete="off" placeholder="${own?"Ask for it when you call":"Call them or check their website"}" value="${esc(P.to||"")}">
+  <div class="hint">${own?"The state filing doesn't list an owner email.":"The state filing doesn't list architect emails."} ${e[1]?`Their number is <a href="tel:${digits(e[1])}">${esc(e[1])}</a>. Ask who handles bids and get the email.`:""} It's saved on this phone once you type it.</div>
+  <div class="two"><div><label for="pName">Their name</label><input class="f" id="pName" autocomplete="off" placeholder="Optional" value="${esc(P.name||(own&&e[2]?e[2]:""))}"></div>
+  <div><label for="pMe">Your name</label><input class="f" id="pMe" autocomplete="name" placeholder="For the signature" value="${esc(ls.get("stxc.me")||"")}"></div></div>
+  <label for="pSubj">Subject</label><input class="f" id="pSubj" value="${esc(pSubj(k))}">
+  <label for="pBody">Message (edit anything)</label><textarea class="body" id="pBody"></textarea>
+  <div class="hint" id="pHint"></div>
+  <p class="step">Send it from Gmail</p>
+  <button class="gmailgo" data-popen="gmail">${I.mail}Open in Gmail</button>
+  <div class="open3"><button data-popen="mail">Other email app</button><button data-pcopy="body">Copy message</button></div>
+  <button class="done ghost" id="pSent">I sent it</button>
+  <div class="saved" id="pSaved">${P.sent?"Last emailed "+esc(new Date(P.sent).toLocaleDateString()):""}</div>`,"#pTo");
+  pRefresh()}
+function pRefresh(){if(!$("pBody"))return;if(!pBodyEdited)$("pBody").value=pDraft(pKey,$("pName").value,$("pMe").value)}
+document.addEventListener("input",e=>{if(!pKey||!$("pTo"))return;const id=e.target.id;
+  if(id==="pBody")pBodyEdited=true;if(id==="pMe")ls.set("stxc.me",e.target.value.trim());
+  if(id==="pTo"||id==="pName")pSet(pKey,{to:$("pTo").value.trim(),name:$("pName").value.trim()});
+  if(id==="pName"||id==="pMe")pRefresh();if(id==="pTo")$("pHint").textContent=""});
+function pOpen(kind){const to=$("pTo").value.trim(),su=$("pSubj").value,b=$("pBody").value,e=encodeURIComponent;
+  if(!validEmail(to)){$("pHint").textContent="Add their email first, or copy the message.";$("pTo").focus();return}
+  pSet(pKey,{to});
+  if(kind==="gmail"){const gweb=`https://mail.google.com/mail/?view=cm&fs=1&to=${e(to)}&su=${e(su)}&body=${e(b)}`;if(IOS)tryApp(`googlegmail://co?to=${e(to)}&subject=${e(su)}&body=${e(b)}`,gweb);else if(ANDROID)location.href=`mailto:${e(to)}?subject=${e(su)}&body=${e(b)}`;else window.open(gweb,"_blank","noopener")}
+  else location.href=`mailto:${e(to)}?subject=${e(su)}&body=${e(b)}`;
+  $("pSaved").innerHTML='<div class="ask"><b>Did the email go out?</b><div class="row"><button class="yes" id="pSent2">Yes, it\'s sent</button></div></div>'}
+function pMarkSent(){pSet(pKey,{sent:Date.now(),to:$("pTo").value.trim()});$("pSaved").textContent="Marked as emailed.";$("pSent").textContent="Marked as emailed"}
 function renderArch(){
   const q=ui.q.trim().toLowerCase(),src=ui.who==="own"?D.bown:D.arch,near=e=>e[3].filter(i=>byId[i]&&byId[i].mi!=null&&byId[i].mi<=75).length;
   let rows=src.map((e,i)=>({e,i,nr:near(e)})).filter(r=>!q||(r.e[0]+" "+r.e[2]).toLowerCase().includes(q));
@@ -367,9 +423,10 @@ function renderArch(){
     return `<article class="card co" data-co="${esc(key)}"><h3>${esc(n)}</h3>
     ${x?`<div class="hq">${ui.who==="own"?"Contact on file: ":"Office: "}${esc(x)}</div>`:""}
     <div class="stats"><div><b>${cnt}</b>nursing home project${cnt>1?"s":""}</div><div><b>${tot?money(tot):"?"}</b>total work</div><div><b>${last||"?"}</b>latest</div><div><b>${nr}</b>near San Antonio</div></div>
-    ${ph?`<a class="call" href="tel:${digits(ph)}">${I.phone}Call ${esc(ph)}</a>`:`<div class="tip">No phone on file. Search the name online.</div>`}
+    <div class="pacts">${ph?`<a class="call" href="tel:${digits(ph)}">${I.phone}Call</a>`:`<div class="tip">No phone on file.</div>`}<button class="pmail" data-pemail="${esc(key)}">${I.mail}Email</button></div>
+    ${pGet(key).sent?`<div class="saved">Emailed ${esc(new Date(pGet(key).sent).toLocaleDateString())}${pGet(key).to?" · "+esc(pGet(key).to):""}</div>`:ph?`<div class="saved">${esc(ph)}</div>`:""}
     <div class="acts" style="grid-template-columns:1fr"><button data-toggle aria-expanded="${!!open}">${open?"Hide buildings":`See ${hs.length} building${hs.length>1?"s":""}`}</button></div>
-    ${open?`<ul class="blist">${hs.map(h=>`<li><div class="t"><b>${esc(h.n)}</b>${esc(h.city)} · ${h.mi??"?"} mi${h.due?" · due for a remodel":h.nd===2?" · open repairs":""}</div><a href="tel:${digits(h.ph)}">Call</a></li>`).join("")}</ul>`:""}
+    ${open?`<ul class="blist">${hs.map(h=>`<li><button class="t" data-goto="${h.id}"><b>${esc(h.n)}</b>${esc(h.city)} · ${h.mi??"?"} mi${h.due?" · due for a remodel":h.nd===2?" · open repairs":""}${leads[h.id]?.emailedAt?" · emailed":""}</button><a href="tel:${digits(h.ph)}">Call</a><button class="bm" data-bemail="${h.id}">Email</button></li>`).join("")}</ul>`:""}
     </article>`}).join("")||`<div class="card">No matches.</div>`);
   $("minAll").hidden=true;$("more").innerHTML=rows.length>ui.n?`<button class="showmore" id="moreBtn">Show ${Math.min(20,rows.length-ui.n)} more</button>`:"";header();
 }
@@ -581,7 +638,7 @@ async function loadLeads(){
 }
 async function saveNote(){const box=$("noteBox");if(!box||!sheetId)return;const v=box.value.slice(0,2000);
   if(v===(leads[sheetId]?.note||""))return;const ok=await save(sheetId,{note:v});$("savedMsg").textContent=ok?"Note saved":"Not saved in this view"}
-async function finish(){if($("marginIn")){setTimeout(()=>{if(D&&ui.view==="call")renderCall();else if(D)view()},0)}await saveNote();await saveContact();closeSheet()}
+async function finish(){if($("marginIn")){setTimeout(()=>{if(D&&ui.view==="call")renderCall();else if(D)view()},0)}await saveNote();await saveContact();closeSheet();pKey=null;if(D&&ui.view!=="call")setTimeout(view,0)}
 
 document.addEventListener("click",async e=>{
   const g=e.target.closest(".tally [data-go]");if(g){ui.view="call";ui.show=g.dataset.go;ui.need="all";ui.area="all";ui.size="all";ui.q="";ui.n=20;keep.clear();render();$("callCtl").scrollIntoView({behavior:"smooth"});return}
@@ -597,6 +654,12 @@ document.addEventListener("click",async e=>{
   if(t.dataset.more!==undefined){const id=t.closest(".card").dataset.id;if(ui.allMin)ui.more[id]=!ui.more[id];else ui.min[id]=!ui.min[id];t.closest(".card").outerHTML=card(byId[id]);return}
   if(t.id==="minAll"){ui.allMin=!ui.allMin;ui.more={};ui.min={};ls.set("stxc.allMin",ui.allMin?"1":"0");renderCall();return}
   if(t.dataset.email!==undefined){emailSheet(t.closest(".card").dataset.id);return}
+  if(t.dataset.bemail){pKey=null;emailSheet(t.dataset.bemail);return}
+  if(t.dataset.pemail){partnerSheet(t.dataset.pemail);return}
+  if(t.dataset.popen){pOpen(t.dataset.popen);return}
+  if(t.dataset.pcopy){const b=$("pBody").value;try{await navigator.clipboard.writeText(b);$("pSaved").textContent="Message copied. Paste it into your email."}catch(e){$("pBody").focus();$("pBody").select();$("pSaved").textContent="Press and hold, then Copy."}return}
+  if(t.id==="pSent"||t.id==="pSent2"){pMarkSent();return}
+  if(t.dataset.goto){const h=byId[t.dataset.goto];ui.view="call";ui.q=h.n;ui.n=20;location.hash="calls";render();scrollTo({top:0});return}
   if(t.dataset.mode){if(bodyEdited&&!await askReset())return;mailMode=t.dataset.mode;bodyEdited=false;subjEdited=false;refreshMail();return}
   if(t.dataset.copy){copyPart(t.dataset.copy);return}
   if(t.id==="markSent"){markSent();return}
